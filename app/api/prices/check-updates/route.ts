@@ -9,7 +9,7 @@ export async function POST(req: Request) {
 
     // 1. Fetch products belonging to category and prices in that country
     let countryRecord = await prisma.country.findFirst({
-      where: { name: { contains: country, mode: 'insensitive' } },
+      where: { name: { contains: country } },
       include: { currency: true },
     })
 

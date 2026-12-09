@@ -11,9 +11,9 @@ export async function GET(req: Request) {
     const where = search
       ? {
           OR: [
-            { originalName: { contains: search, mode: 'insensitive' as const } },
-            { filename: { contains: search, mode: 'insensitive' as const } },
-            { altText: { contains: search, mode: 'insensitive' as const } },
+            { originalName: { contains: search } },
+            { filename: { contains: search } },
+            { altText: { contains: search } },
           ],
         }
       : {}

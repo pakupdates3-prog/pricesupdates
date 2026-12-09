@@ -21,8 +21,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         where: {
           status: 'PUBLISHED',
           OR: [
-            { title: { contains: query, mode: 'insensitive' } },
-            { content: { contains: query, mode: 'insensitive' } },
+            { title: { contains: query } },
+            { content: { contains: query } },
           ],
         },
         include: {

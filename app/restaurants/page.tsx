@@ -109,9 +109,9 @@ export default async function RestaurantsDirectoryPage({ searchParams }: Restaur
       ...(searchQuery
         ? {
             OR: [
-              { title: { contains: searchQuery, mode: 'insensitive' } },
-              { excerpt: { contains: searchQuery, mode: 'insensitive' } },
-              { content: { contains: searchQuery, mode: 'insensitive' } },
+              { title: { contains: searchQuery } },
+              { excerpt: { contains: searchQuery } },
+              { content: { contains: searchQuery } },
             ],
           }
         : {}),

@@ -1,7 +1,7 @@
 // =============================================================================
 // Global AI Price Intelligence CMS — Prisma Schema
 // =============================================================================
-// Database: PostgreSQL 16+
+// Database: MySQL 8+
 // All IDs use cuid() for URL-safe unique identifiers.
 // Table names use snake_case via @@map().
 // =============================================================================
@@ -11,7 +11,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -492,7 +492,7 @@ model SeoMetadata {
   seoTitle           String?       @map("seo_title")
   metaDescription    String?       @db.Text @map("meta_description")
   focusKeyword       String?       @map("focus_keyword")
-  secondaryKeywords  String[]      @map("secondary_keywords")
+  secondaryKeywords  Json?         @map("secondary_keywords")
   slug               String?
   canonicalUrl       String?       @map("canonical_url")
   robotsIndex        Boolean       @default(true) @map("robots_index")

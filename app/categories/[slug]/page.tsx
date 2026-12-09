@@ -197,24 +197,24 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           ? {
               OR: [
                 { categories: { some: { category: { slug: { in: ['mobile-phones', 'mobiles', 'smartphones'] } } } } },
-                { title: { contains: 'Samsung', mode: 'insensitive' } },
-                { title: { contains: 'Xiaomi', mode: 'insensitive' } },
-                { title: { contains: 'Galaxy', mode: 'insensitive' } },
-                { title: { contains: 'iPhone', mode: 'insensitive' } },
+                { title: { contains: 'Samsung' } },
+                { title: { contains: 'Xiaomi' } },
+                { title: { contains: 'Galaxy' } },
+                { title: { contains: 'iPhone' } },
               ],
             }
           : isGenerator
           ? {
               OR: [
-                { title: { contains: 'Generator', mode: 'insensitive' } },
-                { content: { contains: 'kVA', mode: 'insensitive' } },
+                { title: { contains: 'Generator' } },
+                { content: { contains: 'kVA' } },
               ],
             }
           : isSolar
           ? {
               OR: [
-                { title: { contains: 'Solar', mode: 'insensitive' } },
-                { title: { contains: 'Inverter', mode: 'insensitive' } },
+                { title: { contains: 'Solar' } },
+                { title: { contains: 'Inverter' } },
               ],
             }
           : {}),

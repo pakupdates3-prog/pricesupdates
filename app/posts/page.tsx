@@ -43,8 +43,8 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
 
   if (searchQuery) {
     whereCondition.OR = [
-      { title: { contains: searchQuery, mode: 'insensitive' } },
-      { excerpt: { contains: searchQuery, mode: 'insensitive' } },
+      { title: { contains: searchQuery } },
+      { excerpt: { contains: searchQuery } },
     ]
   }
 

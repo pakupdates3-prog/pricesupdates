@@ -54,7 +54,7 @@ export async function GET(req: Request) {
       if (!post) {
         post = await prisma.post.findFirst({
           where: {
-            title: { contains: identifier, mode: 'insensitive' },
+            title: { contains: identifier },
           },
           include: {
             featuredImage: true,

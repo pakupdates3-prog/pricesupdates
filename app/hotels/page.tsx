@@ -102,9 +102,9 @@ export default async function HotelsDirectoryPage({ searchParams }: HotelsPagePr
       ...(searchQuery
         ? {
             OR: [
-              { title: { contains: searchQuery, mode: 'insensitive' } },
-              { excerpt: { contains: searchQuery, mode: 'insensitive' } },
-              { content: { contains: searchQuery, mode: 'insensitive' } },
+              { title: { contains: searchQuery } },
+              { excerpt: { contains: searchQuery } },
+              { content: { contains: searchQuery } },
             ],
           }
         : {}),

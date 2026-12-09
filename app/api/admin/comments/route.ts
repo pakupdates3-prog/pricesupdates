@@ -17,10 +17,10 @@ export async function GET(req: Request) {
 
     if (search.trim()) {
       where.OR = [
-        { authorName: { contains: search, mode: 'insensitive' } },
-        { authorEmail: { contains: search, mode: 'insensitive' } },
-        { content: { contains: search, mode: 'insensitive' } },
-        { post: { title: { contains: search, mode: 'insensitive' } } },
+        { authorName: { contains: search } },
+        { authorEmail: { contains: search } },
+        { content: { contains: search } },
+        { post: { title: { contains: search } } },
       ]
     }
 

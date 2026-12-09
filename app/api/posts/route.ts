@@ -17,8 +17,8 @@ export async function GET(req: Request) {
     }
     if (search) {
       where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { content: { contains: search, mode: 'insensitive' } },
+        { title: { contains: search } },
+        { content: { contains: search } },
       ]
     }
 
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
         const cat = await prisma.category.findFirst({
           where: {
             OR: [
-              { name: { equals: categoryName, mode: 'insensitive' } },
+              { name: { equals: categoryName } },
               { slug: createSlug(categoryName) },
             ],
           },

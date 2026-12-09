@@ -153,7 +153,7 @@ export async function checkIsDuplicate(
   // 2. Exact Title Match (Case-Insensitive)
   const exactTitlePost = await prisma.post.findFirst({
     where: {
-      title: { equals: cleanName, mode: 'insensitive' },
+      title: { equals: cleanName },
       ...(excludePostId ? { NOT: { id: excludePostId } } : {}),
       status: { not: 'TRASH' },
     },
@@ -190,7 +190,7 @@ export async function checkIsDuplicate(
     const potentialMatches = await prisma.post.findMany({
       where: {
         OR: candidateWords.map((word) => ({
-          title: { contains: word, mode: 'insensitive' },
+          title: { contains: word },
         })),
         ...(excludePostId ? { NOT: { id: excludePostId } } : {}),
         status: { not: 'TRASH' },

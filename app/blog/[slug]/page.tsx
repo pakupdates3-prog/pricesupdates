@@ -31,7 +31,7 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
   return {
     title: `${title} | PriceIQ Blog`,
     description,
-    keywords: [seo?.focusKeyword, ...(seo?.secondaryKeywords || [])].filter(Boolean) as string[],
+    keywords: [seo?.focusKeyword, ...((seo?.secondaryKeywords as string[] | null) || [])].filter(Boolean) as string[],
     robots: {
       index: true,
       follow: true,
