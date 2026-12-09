@@ -1,0 +1,812 @@
+import { notFound } from 'next/navigation'
+import Link from 'next/link'
+import Image from 'next/image'
+import type { Metadata } from 'next'
+import { cookies, headers } from 'next/headers'
+import prisma from '@/lib/db'
+import { FrontendHeader } from '@/components/frontend/header'
+import { FrontendFooter } from '@/components/frontend/footer'
+import { AdBanner } from '@/components/frontend/ad-banner'
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Folder,
+  FolderTree,
+  ChevronRight,
+  Filter,
+  DollarSign,
+  Cpu,
+  Zap,
+  Flame,
+  Globe2,
+  X,
+  Search,
+  Sparkles,
+} from 'lucide-react'
+import { getMarketConfig, MARKETS } from '@/lib/localization/country-context'
+
+interface CategoryPageProps {
+  params: { slug: string }
+  searchParams?: {
+    brand?: string
+    price?: string
+    ram?: string
+    capacity?: string
+    fuel?: string
+  }
+}
+
+const MOBILE_BRANDS = [
+  { name: 'Samsung', slug: 'samsung' },
+  { name: 'Apple', slug: 'apple' },
+  { name: 'Xiaomi', slug: 'xiaomi' },
+  { name: 'Vivo', slug: 'vivo' },
+  { name: 'Oppo', slug: 'oppo' },
+  { name: 'Realme', slug: 'realme' },
+  { name: 'Infinix', slug: 'infinix' },
+  { name: 'Tecno', slug: 'tecno' },
+  { name: 'OnePlus', slug: 'oneplus' },
+  { name: 'Google Pixel', slug: 'pixel' },
+  { name: 'Motorola', slug: 'motorola' },
+  { name: 'Honor', slug: 'honor' },
+  { name: 'Huawei', slug: 'huawei' },
+  { name: 'ZTE', slug: 'zte' },
+]
+
+const MOBILE_RAM_OPTIONS = ['4GB', '6GB', '8GB', '12GB', '16GB']
+
+const GENERATOR_CAPACITIES = [
+  { label: '1 kVA - 3 kVA (Home Small & Inverter)', slug: '1-3kva' },
+  { label: '5 kVA - 8 kVA (Full Home & Heavy Load)', slug: '5-8kva' },
+  { label: '10 kVA - 20 kVA (Offices & Commercial)', slug: '10-20kva' },
+  { label: '25+ kVA (Industrial Heavy Duty)', slug: '25kva-plus' },
+]
+
+const GENERATOR_FUELS = [
+  { label: 'Gas (Sui Gas / LPG)', slug: 'gas' },
+  { label: 'Petrol (Gasoline)', slug: 'petrol' },
+  { label: 'Diesel (Heavy Commercial)', slug: 'diesel' },
+  { label: 'Dual Fuel / Hybrid', slug: 'dual-fuel' },
+]
+
+const SOLAR_PANEL_WATTS = [
+  { label: '150W - 300W (Small Backup)', slug: '150-300w' },
+  { label: '540W - 550W (Standard Mono PERC)', slug: '540-550w' },
+  { label: '580W - 600W+ (Bifacial N-Type)', slug: '580-600w' },
+]
+
+const SOLAR_INVERTERS = [
+  { label: '3 kW / 3.2 kW (Single Phase)', slug: '3kw' },
+  { label: '5 kW / 6 kW (Hybrid On/Off-Grid)', slug: '5-6kw' },
+  { label: '10 kW / 12 kW (Three Phase Net Metering)', slug: '10-12kw' },
+]
+
+export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
+  const cookieStore = cookies()
+  const headerStore = headers()
+  const countryCode = cookieStore.get('user_country')?.value || headerStore.get('x-user-country') || 'PK'
+  const market = getMarketConfig(countryCode)
+
+  const isMobile = ['mobile-phones', 'mobiles', 'smartphones'].includes(params.slug)
+  if (isMobile) {
+    return {
+      title: `${market.labels.mobileTitle} - ${market.name} Price Index | PriceIQ`,
+      description: `Explore verified mobile phone prices in ${market.name} across Samsung, Apple, Xiaomi, Vivo, Oppo. Local ${market.currency} rates and 22-country global price benchmarks.`,
+      robots: { index: true, follow: true },
+      alternates: { canonical: `/categories/${params.slug}` },
+    }
+  }
+
+  const category = await prisma.category.findUnique({ where: { slug: params.slug } })
+  const name = category?.name || params.slug.replace(/-/g, ' ')
+  return {
+    title: `${name} Prices & Rates in ${market.name} | PriceIQ`,
+    description: `Verified market rates, technical specifications, and buyer guides for ${name} in ${market.name}.`,
+    robots: { index: true, follow: true },
+    alternates: { canonical: `/categories/${params.slug}` },
+  }
+}
+
+export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
+  const slug = params.slug
+  const isMobile = ['mobile-phones', 'mobiles', 'smartphones'].includes(slug)
+  const isGenerator = ['generators', 'generators-ups', 'power'].includes(slug)
+  const isSolar = ['solar-power', 'solar', 'solar-panels'].includes(slug)
+
+  // 1. Read Country Context from Cookie or Geo-Header
+  const cookieStore = cookies()
+  const headerStore = headers()
+  const countryCode = cookieStore.get('user_country')?.value || headerStore.get('x-user-country') || 'PK'
+  const market = getMarketConfig(countryCode)
+
+  // 2. Fetch category record with parent and children
+  const category = await prisma.category.findUnique({
+    where: { slug },
+    include: {
+      parent: {
+        include: {
+          children: {
+            where: { isActive: true },
+            orderBy: { name: 'asc' },
+          },
+        },
+      },
+      children: {
+        where: { isActive: true },
+        orderBy: { name: 'asc' },
+        include: {
+          children: {
+            where: { isActive: true },
+          },
+          _count: { select: { posts: true } },
+        },
+      },
+      posts: {
+        include: {
+          post: {
+            include: {
+              featuredImage: true,
+              categories: { include: { category: true } },
+            },
+          },
+        },
+      },
+    },
+  })
+
+  // 3. Collect all category IDs (current category + all sub-categories) so parent categories show all descendant posts
+  const allCategoryIds = category
+    ? [
+        category.id,
+        ...category.children.map((c) => c.id),
+        ...category.children.flatMap((c) => c.children.map((sub) => sub.id)),
+      ]
+    : []
+
+  let posts: any[] = []
+  if (allCategoryIds.length > 0) {
+    posts = await prisma.post.findMany({
+      where: {
+        status: 'PUBLISHED',
+        categories: {
+          some: {
+            categoryId: { in: allCategoryIds },
+          },
+        },
+      },
+      include: {
+        featuredImage: true,
+        categories: { include: { category: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+    })
+  }
+
+  // Fallback: If no posts directly linked, check fallback keywords or category posts relation
+  if (posts.length === 0 && category) {
+    posts = category.posts.map((cp) => cp.post).filter((p) => p.status === 'PUBLISHED')
+  }
+
+  if (posts.length === 0) {
+    const allMatching = await prisma.post.findMany({
+      where: {
+        status: 'PUBLISHED',
+        ...(isMobile
+          ? {
+              OR: [
+                { categories: { some: { category: { slug: { in: ['mobile-phones', 'mobiles', 'smartphones'] } } } } },
+                { title: { contains: 'Samsung', mode: 'insensitive' } },
+                { title: { contains: 'Xiaomi', mode: 'insensitive' } },
+                { title: { contains: 'Galaxy', mode: 'insensitive' } },
+                { title: { contains: 'iPhone', mode: 'insensitive' } },
+              ],
+            }
+          : isGenerator
+          ? {
+              OR: [
+                { title: { contains: 'Generator', mode: 'insensitive' } },
+                { content: { contains: 'kVA', mode: 'insensitive' } },
+              ],
+            }
+          : isSolar
+          ? {
+              OR: [
+                { title: { contains: 'Solar', mode: 'insensitive' } },
+                { title: { contains: 'Inverter', mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      include: {
+        featuredImage: true,
+        categories: { include: { category: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 60,
+    })
+    posts = allMatching
+  }
+
+  // 4. Filter posts based on active searchParams
+  const activeBrand = searchParams?.brand?.toLowerCase()
+  const activePriceSlug = searchParams?.price?.toLowerCase()
+  const activeRam = searchParams?.ram?.toUpperCase()
+  const activeCapacity = searchParams?.capacity?.toLowerCase()
+  const activeFuel = searchParams?.fuel?.toLowerCase()
+
+  let filteredPosts = posts.filter((p) => {
+    const text = (p.title + ' ' + (p.excerpt || '') + ' ' + p.content).toLowerCase()
+
+    if (activeBrand && !text.includes(activeBrand)) {
+      return false
+    }
+
+    if (activeRam) {
+      const ramPattern = new RegExp(`\\b${activeRam.toLowerCase()}\\b`, 'i')
+      if (!ramPattern.test(text)) return false
+    }
+
+    if (activeCapacity) {
+      if (activeCapacity === '1-3kva' && !/(1\s*kva|2\s*kva|3\s*kva)/i.test(text)) return false
+      if (activeCapacity === '5-8kva' && !/(5\s*kva|6\s*kva|7\s*kva|8\s*kva)/i.test(text)) return false
+      if (activeCapacity === '10-20kva' && !/(10\s*kva|12\s*kva|15\s*kva|20\s*kva)/i.test(text)) return false
+    }
+
+    if (activeFuel) {
+      if (activeFuel === 'gas' && !text.includes('gas') && !text.includes('lpg')) return false
+      if (activeFuel === 'petrol' && !text.includes('petrol') && !text.includes('gasoline')) return false
+      if (activeFuel === 'diesel' && !text.includes('diesel')) return false
+    }
+
+    return true
+  })
+
+  const categoryName = category?.name || (isMobile ? 'Mobile Phones' : slug.replace(/-/g, ' '))
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <FrontendHeader />
+
+      <main className="flex-1 py-8 sm:py-12">
+        <div className="container mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
+          {/* Breadcrumb Navigation */}
+          <nav className="flex items-center text-xs text-muted-foreground space-x-1.5 flex-wrap">
+            <Link href="/" className="hover:text-foreground">Home</Link>
+            <ChevronRight className="h-3 w-3" />
+            <Link href="/categories" className="hover:text-foreground">Categories</Link>
+            {category?.parent && (
+              <>
+                <ChevronRight className="h-3 w-3" />
+                <Link href={`/categories/${category.parent.slug}`} className="hover:text-foreground">
+                  {category.parent.name}
+                </Link>
+              </>
+            )}
+            <ChevronRight className="h-3 w-3" />
+            <span className="text-foreground font-semibold">{categoryName}</span>
+          </nav>
+
+          {/* ================= HERO SECTION (DYNAMICALLY ADAPTED BY COUNTRY) ================= */}
+          {isMobile ? (
+            <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-muted/30 p-6 sm:p-8 shadow-sm space-y-6">
+              <div className="space-y-3">
+                <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{market.labels.mobileSubtitle}</span>
+                </div>
+
+                {/* DYNAMIC H1 TITLE BY COUNTRY */}
+                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+                  {market.labels.mobileTitle}
+                </h1>
+
+                {/* DYNAMIC EDITORIAL DESCRIPTION BY COUNTRY & LANGUAGE */}
+                <div className="text-sm leading-relaxed text-muted-foreground space-y-3 max-w-4xl pt-1">
+                  <p>{market.labels.editorialPara1}</p>
+                  <p>{market.labels.editorialPara2}</p>
+                </div>
+
+                {/* WORLDWIDE BENCHMARK CARD */}
+                <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-muted-foreground mt-4">
+                  <div className="flex items-center space-x-2 font-medium text-foreground">
+                    <Globe2 className="h-4 w-4 text-blue-500 shrink-0" />
+                    <span>{market.labels.worldwideBenchmark}</span>
+                  </div>
+                  <Badge variant="outline" className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 border-blue-500/30 whitespace-nowrap shrink-0">
+                    22 Countries Tracked
+                  </Badge>
+                </div>
+              </div>
+
+              {/* ALL MOBILE BRANDS HORIZONTAL BADGES / PILLS */}
+              <div className="border-t pt-5 space-y-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                  {market.labels.browseBrands}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/categories/${slug}`}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition ${
+                      !activeBrand
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background hover:bg-muted text-muted-foreground hover:text-foreground border-border'
+                    }`}
+                  >
+                    {market.labels.allBrands}
+                  </Link>
+                  {MOBILE_BRANDS.map((b) => {
+                    const isSelected = activeBrand === b.slug
+                    return (
+                      <Link
+                        key={b.slug}
+                        href={`/categories/${slug}?brand=${b.slug}`}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition ${
+                          isSelected
+                            ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                            : 'bg-background hover:bg-muted text-foreground border-border'
+                        }`}
+                      >
+                        {b.name}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          ) : isGenerator ? (
+            <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card to-muted/30 p-6 sm:p-8 space-y-4">
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+                Generator Prices in {market.name} &amp; Power Solutions
+              </h1>
+              <p className="text-sm leading-relaxed text-muted-foreground max-w-4xl">
+                Compare verified prices of gas, petrol, and diesel generators in {market.name}. From small 1 kVA home inverters to 25+ kVA heavy commercial diesel generators, find fuel-efficient models with authorized warranty and local parts support.
+              </p>
+            </div>
+          ) : isSolar ? (
+            <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card to-muted/30 p-6 sm:p-8 space-y-4">
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+                Solar Panel &amp; Inverter Prices in {market.name}
+              </h1>
+              <p className="text-sm leading-relaxed text-muted-foreground max-w-4xl">
+                Daily per-watt solar panel rates and net-metering inverter prices in {market.currency}. Compare Tier-1 Bifacial N-Type solar panels (Longi, Jinko, Canadian) and hybrid inverters with real market quotes.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight flex items-center space-x-3">
+                <Folder className="h-8 w-8 text-blue-500" />
+                <span>{categoryName} Prices in {market.name}</span>
+              </h1>
+              <p className="text-sm text-muted-foreground max-w-3xl">
+                {category?.description || `Browse verified market rates, specs, and price comparison guides for ${categoryName} in ${market.name}.`}
+              </p>
+            </div>
+          )}
+
+          {/* ================= SUB-CATEGORIES SECTION (FOR PARENT CATEGORIES) ================= */}
+          {category?.children && category.children.length > 0 && (
+            <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <FolderTree className="h-4 w-4 text-primary" />
+                  <h2 className="text-sm sm:text-base font-bold text-foreground">
+                    Sub-Categories &amp; Types in {categoryName} ({category.children.length})
+                  </h2>
+                </div>
+                <span className="text-xs text-muted-foreground hidden sm:inline">
+                  Select a specific sub-category to view tailored prices
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {category.children.map((sub) => {
+                  const subUrl =
+                    category.slug === 'restaurants' && sub.slug.startsWith('restaurants-')
+                      ? `/restaurants?country=${encodeURIComponent(sub.name)}`
+                      : category.slug === 'hotels' && sub.slug.startsWith('hotels-')
+                      ? `/hotels?country=${encodeURIComponent(sub.name)}`
+                      : category.slug === 'hostels' && sub.slug.startsWith('hostels-')
+                      ? `/hostels?country=${encodeURIComponent(sub.name)}`
+                      : `/categories/${sub.slug}`
+
+                  return (
+                    <Link
+                      key={sub.id}
+                      href={subUrl}
+                      className="px-3.5 py-2 rounded-xl border border-border bg-background hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all text-xs font-semibold flex items-center gap-2 group shadow-sm"
+                    >
+                      <span>{sub.name}</span>
+                      {sub._count?.posts > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-muted group-hover:bg-primary-foreground/20 group-hover:text-primary-foreground font-mono">
+                          {sub._count.posts}
+                        </span>
+                      )}
+                      <ChevronRight className="h-3 w-3 opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                    </Link>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ================= SIBLING SUB-CATEGORIES (FOR CHILD CATEGORIES) ================= */}
+          {category?.parent?.children && category.parent.children.length > 1 && (
+            <div className="rounded-2xl border border-border/60 bg-muted/20 p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
+                  Other in {category.parent.name}:
+                </span>
+                <Link
+                  href={`/categories/${category.parent.slug}`}
+                  className="text-xs text-primary hover:underline font-semibold"
+                >
+                  View All {category.parent.name} →
+                </Link>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {category.parent.children.map((sibling) => {
+                  const isCurrent = sibling.id === category.id
+                  return (
+                    <Link
+                      key={sibling.id}
+                      href={`/categories/${sibling.slug}`}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                        isCurrent
+                          ? 'bg-primary text-primary-foreground border-primary font-bold shadow-sm'
+                          : 'bg-background hover:bg-muted text-foreground border-border hover:border-primary/40'
+                      }`}
+                    >
+                      {sibling.name}
+                    </Link>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Category Top Ad */}
+          <AdBanner placement="category-page-ad" />
+
+          {/* ================= MAIN CONTENT + DYNAMIC SIDEBAR ================= */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* LEFT: POSTS GRID (8 cols) */}
+            <div className="lg:col-span-8 space-y-6">
+              {/* Active Filter Pills Bar */}
+              {(activeBrand || activePriceSlug || activeRam || activeCapacity || activeFuel) && (
+                <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/30 text-xs">
+                  <div className="flex items-center space-x-2 flex-wrap gap-1.5">
+                    <span className="font-semibold text-muted-foreground flex items-center gap-1">
+                      <Filter className="h-3.5 w-3.5" />
+                      <span>Active Filters:</span>
+                    </span>
+                    {activeBrand && (
+                      <Badge variant="secondary" className="capitalize text-xs">
+                        Brand: {activeBrand}
+                      </Badge>
+                    )}
+                    {activeRam && (
+                      <Badge variant="secondary" className="text-xs">
+                        RAM: {activeRam}
+                      </Badge>
+                    )}
+                    {activePriceSlug && (
+                      <Badge variant="secondary" className="text-xs">
+                        Price: {activePriceSlug}
+                      </Badge>
+                    )}
+                    {activeCapacity && (
+                      <Badge variant="secondary" className="text-xs">
+                        Capacity: {activeCapacity}
+                      </Badge>
+                    )}
+                    {activeFuel && (
+                      <Badge variant="secondary" className="capitalize text-xs">
+                        Fuel: {activeFuel}
+                      </Badge>
+                    )}
+                  </div>
+                  <Button variant="ghost" size="xs" asChild className="h-7 text-xs">
+                    <Link href={`/categories/${slug}`} className="flex items-center space-x-1">
+                      <X className="h-3 w-3" />
+                      <span>{market.labels.clearAll}</span>
+                    </Link>
+                  </Button>
+                </div>
+              )}
+
+              {/* Result Count */}
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{market.labels.showing} (<strong>{filteredPosts.length}</strong>)</span>
+                <span className="font-mono text-[11px]">{market.labels.updatedDaily}</span>
+              </div>
+
+              {/* Posts Cards Grid */}
+              {filteredPosts.length === 0 ? (
+                <div className="py-20 text-center border border-dashed rounded-2xl p-8 space-y-3 bg-muted/10">
+                  <Search className="h-10 w-10 text-muted-foreground/40 mx-auto" />
+                  <h3 className="text-base font-semibold">No models matched this specific filter</h3>
+                  <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                    Try selecting a different brand, price bracket, or clearing active filters to see all available models.
+                  </p>
+                  <Button variant="outline" size="sm" asChild className="mt-2">
+                    <Link href={`/categories/${slug}`}>View All {categoryName}</Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {filteredPosts.map((post) => (
+                    <Card
+                      key={post.id}
+                      className="group flex flex-col justify-between overflow-hidden border border-border/70 hover:border-border transition duration-200 hover:shadow-md bg-card"
+                    >
+                      {/* Thumbnail */}
+                      <div className="relative aspect-[16/9] w-full bg-slate-50 dark:bg-slate-900 border-b overflow-hidden">
+                        {post.featuredImage?.url ? (
+                          <Image
+                            src={post.featuredImage.url}
+                            alt={post.featuredImage.altText || post.title}
+                            fill
+                            className="object-contain p-4 group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="h-full w-full flex items-center justify-center text-muted-foreground/30 font-mono text-xs">
+                            Official Device Render
+                          </div>
+                        )}
+                        <div className="absolute top-2.5 right-2.5">
+                          <Badge variant="outline" className="bg-background/90 backdrop-blur text-[10px] font-bold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 shadow-sm">
+                            {market.labels.verifiedSpecs}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      {/* Content */}
+                      <CardHeader className="p-4 pb-2 space-y-1.5 flex-1">
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          {new Date(post.publishedAt || post.createdAt).toLocaleDateString()}
+                        </span>
+                        <h2 className="text-base font-bold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+                          <Link href={`/posts/${post.slug}`}>{post.title}</Link>
+                        </h2>
+                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                          {post.excerpt || post.content.replace(/<[^>]*>/g, '').slice(0, 110) + '...'}
+                        </p>
+                      </CardHeader>
+
+                      <CardFooter className="p-4 pt-2 border-t flex items-center justify-between">
+                        <Link
+                          href={`/posts/${post.slug}`}
+                          className="text-xs font-semibold text-primary group-hover:underline flex items-center space-x-1"
+                        >
+                          <span>Full Specs &amp; Prices</span>
+                          <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        </Link>
+                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          {market.currency} Verified
+                        </span>
+                      </CardFooter>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT: DYNAMIC CATEGORY-SPECIFIC SIDEBAR (4 cols) */}
+            <aside className="lg:col-span-4 space-y-6">
+              {/* MOBILE SPECIFIC SIDEBAR FILTERS (DYNAMIC TO USER'S COUNTRY CURRENCY) */}
+              {isMobile && (
+                <div className="space-y-6">
+                  {/* Search Mobile By Prices (In User's Country Currency) */}
+                  <Card className="shadow-sm">
+                    <CardHeader className="p-4 pb-2 border-b">
+                      <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center space-x-2">
+                        <DollarSign className="h-4 w-4 text-emerald-500" />
+                        <span>{market.labels.searchByPrice}</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-2 space-y-0.5">
+                      {market.priceBrackets.map((br) => {
+                        const isSelected = activePriceSlug === br.slug
+                        return (
+                          <Link
+                            key={br.slug}
+                            href={`/categories/${slug}?price=${br.slug}${activeBrand ? `&brand=${activeBrand}` : ''}`}
+                            className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                              isSelected
+                                ? 'bg-primary text-primary-foreground font-bold'
+                                : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            <span>{br.label}</span>
+                            <ChevronRight className="h-3 w-3 opacity-60" />
+                          </Link>
+                        )
+                      })}
+                    </CardContent>
+                  </Card>
+
+                  {/* Search Mobile by RAM */}
+                  <Card className="shadow-sm">
+                    <CardHeader className="p-4 pb-2 border-b">
+                      <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center space-x-2">
+                        <Cpu className="h-4 w-4 text-blue-500" />
+                        <span>{market.labels.searchByRam}</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        {MOBILE_RAM_OPTIONS.map((ram) => {
+                          const isSelected = activeRam === ram
+                          return (
+                            <Link
+                              key={ram}
+                              href={`/categories/${slug}?ram=${ram.toLowerCase()}${activeBrand ? `&brand=${activeBrand}` : ''}`}
+                              className={`p-2 rounded-lg border text-center text-xs font-bold transition ${
+                                isSelected
+                                  ? 'bg-primary text-primary-foreground border-primary'
+                                  : 'bg-muted/40 hover:bg-muted border-border text-foreground'
+                              }`}
+                            >
+                              {ram}
+                            </Link>
+                          )
+                        })}
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Filter by Brands */}
+                  <Card className="shadow-sm">
+                    <CardHeader className="p-4 pb-2 border-b">
+                      <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center space-x-2">
+                        <Filter className="h-4 w-4 text-purple-500" />
+                        <span>{market.labels.topBrands}</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-2 space-y-0.5 max-h-64 overflow-y-auto">
+                      {MOBILE_BRANDS.map((b) => (
+                        <Link
+                          key={b.slug}
+                          href={`/categories/${slug}?brand=${b.slug}`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                            activeBrand === b.slug
+                              ? 'bg-primary text-primary-foreground font-bold'
+                              : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <span>{b.name} Mobiles</span>
+                          <ChevronRight className="h-3 w-3 opacity-60" />
+                        </Link>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+
+              {/* GENERATOR SPECIFIC SIDEBAR FILTERS */}
+              {isGenerator && (
+                <div className="space-y-6">
+                  {/* Search by KVA */}
+                  <Card className="shadow-sm">
+                    <CardHeader className="p-4 pb-2 border-b">
+                      <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center space-x-2">
+                        <Zap className="h-4 w-4 text-amber-500" />
+                        <span>Search by Generator Capacity (kVA)</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-2 space-y-0.5">
+                      {GENERATOR_CAPACITIES.map((c) => (
+                        <Link
+                          key={c.slug}
+                          href={`/categories/${slug}?capacity=${c.slug}`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                            activeCapacity === c.slug
+                              ? 'bg-primary text-primary-foreground font-bold'
+                              : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <span>{c.label}</span>
+                          <ChevronRight className="h-3 w-3 opacity-60" />
+                        </Link>
+                      ))}
+                    </CardContent>
+                  </Card>
+
+                  {/* Search by Fuel */}
+                  <Card className="shadow-sm">
+                    <CardHeader className="p-4 pb-2 border-b">
+                      <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center space-x-2">
+                        <Flame className="h-4 w-4 text-rose-500" />
+                        <span>Search by Fuel Type</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-2 space-y-0.5">
+                      {GENERATOR_FUELS.map((f) => (
+                        <Link
+                          key={f.slug}
+                          href={`/categories/${slug}?fuel=${f.slug}`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                            activeFuel === f.slug
+                              ? 'bg-primary text-primary-foreground font-bold'
+                              : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <span>{f.label}</span>
+                          <ChevronRight className="h-3 w-3 opacity-60" />
+                        </Link>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+
+              {/* SOLAR SPECIFIC SIDEBAR FILTERS */}
+              {isSolar && (
+                <div className="space-y-6">
+                  {/* Search Solar by Watts */}
+                  <Card className="shadow-sm">
+                    <CardHeader className="p-4 pb-2 border-b">
+                      <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center space-x-2">
+                        <Zap className="h-4 w-4 text-amber-500" />
+                        <span>Search Solar Panels by Watts</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-2 space-y-0.5">
+                      {SOLAR_PANEL_WATTS.map((w) => (
+                        <Link
+                          key={w.slug}
+                          href={`/categories/${slug}?capacity=${w.slug}`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                            activeCapacity === w.slug
+                              ? 'bg-primary text-primary-foreground font-bold'
+                              : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <span>{w.label}</span>
+                          <ChevronRight className="h-3 w-3 opacity-60" />
+                        </Link>
+                      ))}
+                    </CardContent>
+                  </Card>
+
+                  {/* Search Inverters by Capacity */}
+                  <Card className="shadow-sm">
+                    <CardHeader className="p-4 pb-2 border-b">
+                      <CardTitle className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center space-x-2">
+                        <Cpu className="h-4 w-4 text-emerald-500" />
+                        <span>Search Inverters by Capacity</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-2 space-y-0.5">
+                      {SOLAR_INVERTERS.map((inv) => (
+                        <Link
+                          key={inv.slug}
+                          href={`/categories/${slug}?capacity=${inv.slug}`}
+                          className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                            activeCapacity === inv.slug
+                              ? 'bg-primary text-primary-foreground font-bold'
+                              : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <span>{inv.label}</span>
+                          <ChevronRight className="h-3 w-3 opacity-60" />
+                        </Link>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+
+              {/* Sidebar Ad Placement */}
+              <AdBanner placement="sidebar-widget" />
+            </aside>
+          </div>
+        </div>
+      </main>
+
+      <FrontendFooter />
+    </div>
+  )
+}

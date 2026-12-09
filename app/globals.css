@@ -1,0 +1,399 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   GLOBAL AI PRICE INTELLIGENCE CMS — Global Styles
+   Theme CSS variables are applied via data-theme attribute
+   ============================================================ */
+
+@layer base {
+  /* ---- Default Theme: Modern Price Guide ---- */
+  :root,
+  [data-theme="modern-price-guide"] {
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 142 71% 45%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 221 83% 53%;
+    --radius: 0.5rem;
+    --price-up: 0 84% 60%;
+    --price-down: 142 71% 45%;
+    --price-neutral: 215 16% 47%;
+  }
+
+  /* ---- Theme: Tech Price ---- */
+  [data-theme="tech-price"] {
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+    --card: 217 33% 17%;
+    --card-foreground: 210 40% 98%;
+    --popover: 217 33% 17%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 199 89% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 215 28% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 199 89% 48%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 215 28% 25%;
+    --input: 215 28% 25%;
+    --ring: 199 89% 48%;
+    --radius: 0.375rem;
+    --price-up: 0 84% 60%;
+    --price-down: 142 71% 45%;
+    --price-neutral: 215 20% 65%;
+  }
+
+  /* ---- Theme: Comparison ---- */
+  [data-theme="comparison"] {
+    --background: 0 0% 98%;
+    --foreground: 240 10% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 4%;
+    --primary: 271 91% 65%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 270 5% 96%;
+    --secondary-foreground: 240 10% 4%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%;
+    --accent: 271 91% 65%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 271 91% 65%;
+    --radius: 0.75rem;
+    --price-up: 0 84% 60%;
+    --price-down: 142 71% 45%;
+    --price-neutral: 240 4% 46%;
+  }
+
+  /* ---- Theme: Magazine ---- */
+  [data-theme="magazine"] {
+    --background: 0 0% 100%;
+    --foreground: 20 14% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 20 14% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 20 14% 4%;
+    --primary: 0 72% 51%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 24 10% 96%;
+    --secondary-foreground: 20 14% 4%;
+    --muted: 24 10% 96%;
+    --muted-foreground: 25 5% 45%;
+    --accent: 24 90% 52%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 24 6% 88%;
+    --input: 24 6% 88%;
+    --ring: 0 72% 51%;
+    --radius: 0rem;
+    --price-up: 0 84% 60%;
+    --price-down: 142 71% 45%;
+    --price-neutral: 25 5% 45%;
+  }
+
+  /* ---- Theme: Minimal ---- */
+  [data-theme="minimal"] {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 45%;
+    --accent: 0 0% 96%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 90%;
+    --input: 0 0% 90%;
+    --ring: 0 0% 9%;
+    --radius: 0.25rem;
+    --price-up: 0 84% 60%;
+    --price-down: 142 71% 45%;
+    --price-neutral: 0 0% 45%;
+  }
+
+  /* ---- Theme: Premium Dark ---- */
+  [data-theme="premium-dark"] {
+    --background: 240 10% 4%;
+    --foreground: 0 0% 95%;
+    --card: 240 10% 8%;
+    --card-foreground: 0 0% 95%;
+    --popover: 240 10% 8%;
+    --popover-foreground: 0 0% 95%;
+    --primary: 47 96% 53%;
+    --primary-foreground: 240 10% 4%;
+    --secondary: 240 10% 12%;
+    --secondary-foreground: 0 0% 95%;
+    --muted: 240 10% 12%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 47 96% 53%;
+    --accent-foreground: 240 10% 4%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 0 0% 95%;
+    --border: 240 10% 16%;
+    --input: 240 10% 16%;
+    --ring: 47 96% 53%;
+    --radius: 0.5rem;
+    --price-up: 0 84% 60%;
+    --price-down: 142 71% 45%;
+    --price-neutral: 240 5% 65%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer components {
+  /* Price badge components */
+  .price-tag {
+    @apply inline-flex items-center gap-1 font-bold;
+  }
+  
+  .price-up {
+    color: hsl(var(--price-up));
+  }
+  
+  .price-down {
+    color: hsl(var(--price-down));
+  }
+  
+  .price-neutral {
+    color: hsl(var(--price-neutral));
+  }
+
+  /* Freshness badges */
+  .freshness-fresh {
+    @apply bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200;
+  }
+  
+  .freshness-recent {
+    @apply bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200;
+  }
+  
+  .freshness-aging {
+    @apply bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200;
+  }
+  
+  .freshness-stale {
+    @apply bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200;
+  }
+
+  /* Admin sidebar */
+  .admin-sidebar-item {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors;
+    @apply text-muted-foreground hover:bg-accent hover:text-accent-foreground;
+  }
+  
+  .admin-sidebar-item.active {
+    @apply bg-accent text-accent-foreground;
+  }
+
+  /* Editor toolbar */
+  .editor-toolbar {
+    @apply flex flex-wrap gap-1 border-b border-border p-2;
+  }
+  
+  .editor-toolbar-btn {
+    @apply rounded p-1.5 text-sm hover:bg-muted transition-colors;
+    @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  
+  .editor-toolbar-btn.is-active {
+    @apply bg-muted text-foreground;
+  }
+
+  /* Price table */
+  .price-table {
+    @apply w-full border-collapse;
+  }
+  
+  .price-table th {
+    @apply bg-muted text-muted-foreground text-xs font-medium uppercase tracking-wider px-4 py-3 text-left;
+  }
+  
+  .price-table td {
+    @apply border-t border-border px-4 py-3 text-sm;
+  }
+  
+  .price-table tr:hover td {
+    @apply bg-muted/30;
+  }
+
+  /* Article content */
+  .article-content {
+    @apply prose prose-slate max-w-none;
+  }
+  
+  .article-content h1 { @apply text-3xl font-bold mt-8 mb-4 first:mt-0; }
+  .article-content h2 { @apply text-2xl font-bold mt-8 mb-4; }
+  .article-content h3 { @apply text-xl font-semibold mt-6 mb-3; }
+  .article-content p { @apply leading-relaxed mb-4; }
+  .article-content ul { @apply list-disc pl-6 mb-4 space-y-1; }
+  .article-content ol { @apply list-decimal pl-6 mb-4 space-y-1; }
+  .article-content table { @apply w-full border-collapse mb-6; }
+  .article-content table th { @apply bg-muted px-4 py-2 text-left text-sm font-semibold border border-border; }
+  .article-content table td { @apply px-4 py-2 text-sm border border-border; }
+  .article-content blockquote { @apply border-l-4 border-primary pl-4 italic text-muted-foreground my-4; }
+  
+  /* Price note / disclaimer */
+  .price-note {
+    @apply rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800;
+    @apply dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-200;
+  }
+
+  /* Stale warning */
+  .stale-warning {
+    @apply rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-700;
+    @apply dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200;
+  }
+}
+
+@layer utilities {
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Skeleton animation */
+  .skeleton {
+    @apply animate-pulse rounded bg-muted;
+  }
+
+  /* Ad container */
+  .ad-container {
+    @apply relative overflow-hidden;
+    contain: layout style;
+  }
+  
+  .ad-container:empty {
+    @apply hidden;
+  }
+
+  /* Focus visible improvements */
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2;
+  }
+}
+
+/* Tiptap editor styles */
+.ProseMirror {
+  @apply min-h-[200px] outline-none;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  @apply float-left text-muted-foreground pointer-events-none h-0;
+}
+
+.ProseMirror > * + * {
+  @apply mt-3;
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+  @apply pl-6;
+}
+
+.ProseMirror ul {
+  @apply list-disc;
+}
+
+.ProseMirror ol {
+  @apply list-decimal;
+}
+
+.ProseMirror h1 { @apply text-3xl font-bold; }
+.ProseMirror h2 { @apply text-2xl font-bold; }
+.ProseMirror h3 { @apply text-xl font-semibold; }
+.ProseMirror h4 { @apply text-lg font-semibold; }
+
+.ProseMirror blockquote {
+  @apply border-l-4 border-border pl-4 italic text-muted-foreground;
+}
+
+.ProseMirror code {
+  @apply rounded bg-muted px-1.5 py-0.5 font-mono text-sm;
+}
+
+.ProseMirror pre {
+  @apply rounded-lg bg-muted p-4 font-mono text-sm overflow-x-auto;
+}
+
+.ProseMirror table {
+  @apply w-full border-collapse;
+}
+
+.ProseMirror table td,
+.ProseMirror table th {
+  @apply border border-border px-3 py-2 relative;
+}
+
+.ProseMirror table th {
+  @apply bg-muted font-semibold;
+}
+
+.ProseMirror .selectedCell {
+  @apply bg-primary/10;
+}
+
+.ProseMirror img {
+  @apply max-w-full h-auto rounded-lg;
+}
+
+/* Print styles */
+@media print {
+  .admin-sidebar,
+  .no-print {
+    display: none !important;
+  }
+  
+  .article-content {
+    @apply text-black;
+  }
+}

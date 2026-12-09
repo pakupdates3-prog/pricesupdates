@@ -1,0 +1,1253 @@
+// =============================================================================
+// Global AI Price Intelligence CMS — Prisma Schema
+// =============================================================================
+// Database: PostgreSQL 16+
+// All IDs use cuid() for URL-safe unique identifiers.
+// Table names use snake_case via @@map().
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+  AUTHOR
+  VIEWER
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+  TRASH
+}
+
+enum SeoEntityType {
+  POST
+  PAGE
+  PRODUCT
+  CATEGORY
+}
+
+enum Availability {
+  IN_STOCK
+  OUT_OF_STOCK
+  LIMITED
+  UNKNOWN
+}
+
+enum FreshnessStatus {
+  FRESH
+  RECENT
+  AGING
+  STALE
+}
+
+enum SellerReliability {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ResearchJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  PARTIAL
+}
+
+enum SourceTier {
+  TIER1
+  TIER2
+  TIER3
+}
+
+enum SourceStatus {
+  SUCCESS
+  FAILED
+  BLOCKED
+  TIMEOUT
+}
+
+enum DeviceTarget {
+  ALL
+  MOBILE
+  DESKTOP
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  SPAM
+  TRASH
+}
+
+enum SubscriberStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+}
+
+enum EmailCampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  FAILED
+}
+
+enum EmailCampaignTargetType {
+  ALL
+  CONFIRMED
+  CATEGORY
+}
+
+enum EmailDeliveryStatus {
+  SENT
+  FAILED
+  BOUNCED
+  OPENED
+}
+
+enum MenuLocation {
+  HEADER
+  FOOTER
+  SIDEBAR
+  MOBILE
+}
+
+enum WidgetType {
+  AD
+  SEARCH
+  POPULAR_POSTS
+  RECENT_POSTS
+  CATEGORIES
+  NEWSLETTER
+  CUSTOM
+}
+
+enum ScheduledJobType {
+  PRICE_CHECK
+  CONTENT_REFRESH
+  SITEMAP_GENERATE
+  EMAIL_DIGEST
+  CLEANUP
+}
+
+enum JobRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+// =============================================================================
+// USERS & AUTH
+// =============================================================================
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  role         UserRole  @default(VIEWER)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLogin    DateTime? @map("last_login")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  posts            Post[]
+  pages            Page[]
+  sessions         Session[]
+  auditLogs        AuditLog[]
+  researchJobs     ResearchJob[]
+  adConfigurations AdConfiguration[]
+  trustedSources   TrustedSource[]
+  emailCampaigns   EmailCampaign[]
+  notifications    Notification[]
+  themeActivations ThemeConfig[]
+  postRevisions    PostRevision[]
+  pageRevisions    PageRevision[]
+  mediaUploads     MediaAsset[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// =============================================================================
+// CONTENT
+// =============================================================================
+
+model Post {
+  id              String        @id @default(cuid())
+  title           String
+  slug            String        @unique
+  content         String        @db.Text
+  excerpt         String?       @db.Text
+  status          ContentStatus @default(DRAFT)
+  featuredImageId String?       @map("featured_image_id")
+  authorId        String        @map("author_id")
+  publishedAt     DateTime?     @map("published_at")
+  scheduledAt     DateTime?     @map("scheduled_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  author         User              @relation(fields: [authorId], references: [id])
+  featuredImage  MediaAsset?       @relation("PostFeaturedImage", fields: [featuredImageId], references: [id], onDelete: SetNull)
+  revisions      PostRevision[]
+  seoId          String?           @unique @map("seo_id")
+  seo            SeoMetadata?      @relation("PostSeo", fields: [seoId], references: [id], onDelete: SetNull)
+  categories     PostCategory[]
+  tags           PostTag[]
+  comments       Comment[]
+  reviews        ProductReview[]
+  researchJobs   ResearchJob[]
+  emailCampaigns EmailCampaign[]
+  localizations  LocalizedArticle[]
+
+  @@index([authorId])
+  @@index([status])
+  @@index([slug])
+  @@index([publishedAt])
+  @@index([scheduledAt])
+  @@map("posts")
+}
+
+model PostRevision {
+  id        String   @id @default(cuid())
+  postId    String   @map("post_id")
+  title     String
+  content   String   @db.Text
+  excerpt   String?  @db.Text
+  authorId  String   @map("author_id")
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([postId])
+  @@index([authorId])
+  @@map("post_revisions")
+}
+
+model Comment {
+  id          String        @id @default(cuid())
+  postId      String        @map("post_id")
+  parentId    String?       @map("parent_id")
+  authorName  String        @map("author_name")
+  authorEmail String?       @map("author_email")
+  content     String        @db.Text
+  status      CommentStatus @default(PENDING)
+  hasLinks    Boolean       @default(false) @map("has_links")
+  ipAddress   String?       @map("ip_address")
+  userAgent   String?       @map("user_agent")
+  editToken   String?       @map("edit_token")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("comments")
+}
+
+model ProductReview {
+  id            String        @id @default(cuid())
+  postId        String        @map("post_id")
+  productName   String?       @map("product_name")
+  authorName    String        @map("author_name")
+  authorEmail   String?       @map("author_email")
+  rating        Int           @default(5)
+  usageDuration String?       @map("usage_duration")
+  pros          String?       @db.Text
+  cons          String?       @db.Text
+  reviewText    String        @db.Text @map("review_text")
+  status        CommentStatus @default(APPROVED)
+  hasLinks      Boolean       @default(false) @map("has_links")
+  ipAddress     String?       @map("ip_address")
+  userAgent     String?       @map("user_agent")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([status])
+  @@index([rating])
+  @@index([createdAt])
+  @@map("product_reviews")
+}
+
+model Page {
+  id              String        @id @default(cuid())
+  title           String
+  slug            String        @unique
+  content         String        @db.Text
+  excerpt         String?       @db.Text
+  status          ContentStatus @default(DRAFT)
+  featuredImageId String?       @map("featured_image_id")
+  authorId        String        @map("author_id")
+  publishedAt     DateTime?     @map("published_at")
+  scheduledAt     DateTime?     @map("scheduled_at")
+  parentId        String?       @map("parent_id")
+  pageOrder       Int           @default(0) @map("page_order")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  author        User           @relation(fields: [authorId], references: [id])
+  featuredImage MediaAsset?    @relation("PageFeaturedImage", fields: [featuredImageId], references: [id], onDelete: SetNull)
+  parent        Page?          @relation("PageHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Page[]         @relation("PageHierarchy")
+  revisions     PageRevision[]
+  seoId         String?        @unique @map("seo_id")
+  seo           SeoMetadata?   @relation("PageSeo", fields: [seoId], references: [id], onDelete: SetNull)
+
+  @@index([authorId])
+  @@index([status])
+  @@index([slug])
+  @@index([parentId])
+  @@map("pages")
+}
+
+model PageRevision {
+  id        String   @id @default(cuid())
+  pageId    String   @map("page_id")
+  title     String
+  content   String   @db.Text
+  excerpt   String?  @db.Text
+  authorId  String   @map("author_id")
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  page   Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([pageId])
+  @@index([authorId])
+  @@map("page_revisions")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?  @db.Text
+  icon        String?
+  parentId    String?  @map("parent_id")
+  imageId     String?  @map("image_id")
+  catOrder    Int      @default(0) @map("cat_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  parent                  Category?                @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children                Category[]               @relation("CategoryHierarchy")
+  image                   MediaAsset?              @relation("CategoryImage", fields: [imageId], references: [id], onDelete: SetNull)
+  posts                   PostCategory[]
+  products                Product[]
+  researchJobs            ResearchJob[]
+  subscriptionPreferences SubscriptionPreference[]
+  emailCampaigns          EmailCampaign[]
+
+  @@index([parentId])
+  @@index([slug])
+  @@index([isActive])
+  @@map("categories")
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  posts PostTag[]
+
+  @@index([slug])
+  @@map("tags")
+}
+
+model PostCategory {
+  postId     String @map("post_id")
+  categoryId String @map("category_id")
+
+  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([postId, categoryId])
+  @@index([categoryId])
+  @@map("post_categories")
+}
+
+model PostTag {
+  postId String @map("post_id")
+  tagId  String @map("tag_id")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+  @@map("post_tags")
+}
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  filename     String
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  size         Int
+  width        Int?
+  height       Int?
+  url          String
+  altText      String?  @map("alt_text")
+  caption      String?  @db.Text
+  uploadedById String   @map("uploaded_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  uploadedBy         User             @relation(fields: [uploadedById], references: [id])
+  postFeaturedImages Post[]           @relation("PostFeaturedImage")
+  pageFeaturedImages Page[]           @relation("PageFeaturedImage")
+  categoryImages     Category[]       @relation("CategoryImage")
+  brandLogos         Brand[]          @relation("BrandLogo")
+  productImages      Product[]        @relation("ProductImage")
+  variantImages      ProductVariant[] @relation("VariantImage")
+  sellerLogos        Seller[]         @relation("SellerLogo")
+  ogImages           SeoMetadata[]    @relation("OgImage")
+  twitterImages      SeoMetadata[]    @relation("TwitterImage")
+
+  @@index([uploadedById])
+  @@index([mimeType])
+  @@index([createdAt])
+  @@map("media_assets")
+}
+
+// =============================================================================
+// SEO
+// =============================================================================
+
+model SeoMetadata {
+  id                 String        @id @default(cuid())
+  entityType         SeoEntityType? @map("entity_type")
+  entityId           String?        @map("entity_id")
+  seoTitle           String?       @map("seo_title")
+  metaDescription    String?       @db.Text @map("meta_description")
+  focusKeyword       String?       @map("focus_keyword")
+  secondaryKeywords  String[]      @map("secondary_keywords")
+  slug               String?
+  canonicalUrl       String?       @map("canonical_url")
+  robotsIndex        Boolean       @default(true) @map("robots_index")
+  robotsFollow       Boolean       @default(true) @map("robots_follow")
+  ogTitle            String?       @map("og_title")
+  ogDescription      String?       @db.Text @map("og_description")
+  ogImageId          String?       @map("og_image_id")
+  twitterTitle       String?       @map("twitter_title")
+  twitterDescription String?       @db.Text @map("twitter_description")
+  twitterImageId     String?       @map("twitter_image_id")
+  schemaType         String?       @map("schema_type")
+  schemaData         Json?         @map("schema_data")
+  breadcrumbSettings Json?         @map("breadcrumb_settings")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  postEntity      Post?           @relation("PostSeo")
+  pageEntity      Page?           @relation("PageSeo")
+  ogImage         MediaAsset?     @relation("OgImage", fields: [ogImageId], references: [id], onDelete: SetNull)
+  twitterImage    MediaAsset?     @relation("TwitterImage", fields: [twitterImageId], references: [id], onDelete: SetNull)
+  hreflangEntries HreflangEntry[]
+
+  @@index([entityType, entityId])
+  @@index([entityType])
+  @@index([slug])
+  @@map("seo_metadata")
+}
+
+model HreflangEntry {
+  id            String   @id @default(cuid())
+  seoMetadataId String   @map("seo_metadata_id")
+  language      String
+  url           String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  seoMetadata SeoMetadata @relation(fields: [seoMetadataId], references: [id], onDelete: Cascade)
+
+  @@index([seoMetadataId])
+  @@map("hreflang_entries")
+}
+
+model Redirect {
+  id         String   @id @default(cuid())
+  fromPath   String   @unique @map("from_path")
+  toPath     String   @map("to_path")
+  statusCode Int      @default(301) @map("status_code")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([fromPath])
+  @@index([isActive])
+  @@map("redirects")
+}
+
+// =============================================================================
+// LOCALIZATION
+// =============================================================================
+
+model Language {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  nativeName String   @map("native_name")
+  isActive   Boolean  @default(true) @map("is_active")
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  countries         Country[]
+  researchJobs      ResearchJob[]
+  localizedArticles LocalizedArticle[]
+
+  @@index([code])
+  @@index([isActive])
+  @@map("languages")
+}
+
+model Country {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  name              String
+  currencyId        String   @map("currency_id")
+  defaultLanguageId String   @map("default_language_id")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  currency          Currency          @relation(fields: [currencyId], references: [id])
+  defaultLanguage   Language          @relation(fields: [defaultLanguageId], references: [id])
+  prices            Price[]
+  priceHistories    PriceHistory[]
+  researchJobs      ResearchJob[]
+  sellers           Seller[]
+  localizedArticles LocalizedArticle[]
+
+  @@index([code])
+  @@index([currencyId])
+  @@map("countries")
+}
+
+model Currency {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  symbol        String
+  exchangeRate  Float    @default(1.0) @map("exchange_rate")
+  decimalPlaces Int      @default(2) @map("decimal_places")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  countries      Country[]
+  prices         Price[]
+  priceHistories PriceHistory[]
+
+  @@index([code])
+  @@map("currencies")
+}
+
+model LocalizedArticle {
+  id              String        @id @default(cuid())
+  postId          String        @map("post_id")
+  languageId      String        @map("language_id")
+  countryId       String?       @map("country_id")
+  title           String
+  content         String        @db.Text
+  excerpt         String?       @db.Text
+  seoTitle        String?       @map("seo_title")
+  metaDescription String?       @db.Text @map("meta_description")
+  focusKeyword    String?       @map("focus_keyword")
+  slug            String
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?     @map("published_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  post     Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  language Language  @relation(fields: [languageId], references: [id])
+  country  Country?  @relation(fields: [countryId], references: [id], onDelete: SetNull)
+
+  @@unique([postId, languageId, countryId])
+  @@index([postId])
+  @@index([languageId])
+  @@index([slug])
+  @@map("localized_articles")
+}
+
+// =============================================================================
+// BRANDS & PRODUCTS
+// =============================================================================
+
+model Brand {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  logoId      String?  @map("logo_id")
+  description String?  @db.Text
+  website     String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  logo     MediaAsset? @relation("BrandLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  products Product[]
+
+  @@index([slug])
+  @@index([isActive])
+  @@map("brands")
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  brandId     String   @map("brand_id")
+  categoryId  String   @map("category_id")
+  name        String
+  slug        String   @unique
+  description String?  @db.Text
+  imageId     String?  @map("image_id")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  brand    Brand           @relation(fields: [brandId], references: [id])
+  category Category        @relation(fields: [categoryId], references: [id])
+  image    MediaAsset?     @relation("ProductImage", fields: [imageId], references: [id], onDelete: SetNull)
+  variants ProductVariant[]
+
+  @@index([brandId])
+  @@index([categoryId])
+  @@index([slug])
+  @@index([isActive])
+  @@map("products")
+}
+
+model ProductVariant {
+  id             String   @id @default(cuid())
+  productId      String   @map("product_id")
+  name           String
+  sku            String?
+  storage        String?
+  ram            String?
+  color          String?
+  size           String?
+  specifications Json?
+  imageId        String?  @map("image_id")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  product        Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  image          MediaAsset?    @relation("VariantImage", fields: [imageId], references: [id], onDelete: SetNull)
+  prices         Price[]
+  priceHistories PriceHistory[]
+
+  @@index([productId])
+  @@index([sku])
+  @@index([isActive])
+  @@map("product_variants")
+}
+
+model Seller {
+  id          String            @id @default(cuid())
+  name        String
+  slug        String
+  website     String?
+  logoId      String?           @map("logo_id")
+  countryId   String?           @map("country_id")
+  reliability SellerReliability @default(MEDIUM)
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  logo           MediaAsset?    @relation("SellerLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  country        Country?       @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  prices         Price[]
+  priceHistories PriceHistory[]
+  sourcePrices   SourcePrice[]
+
+  @@index([slug])
+  @@index([countryId])
+  @@index([isActive])
+  @@map("sellers")
+}
+
+// =============================================================================
+// PRICING
+// =============================================================================
+
+model Price {
+  id               String          @id @default(cuid())
+  productVariantId String          @map("product_variant_id")
+  countryId        String          @map("country_id")
+  currencyId       String          @map("currency_id")
+  sellerId         String?         @map("seller_id")
+  amount           Decimal         @db.Decimal(18, 4)
+  lowestAmount     Decimal?        @db.Decimal(18, 4) @map("lowest_amount")
+  highestAmount    Decimal?        @db.Decimal(18, 4) @map("highest_amount")
+  typicalAmount    Decimal?        @db.Decimal(18, 4) @map("typical_amount")
+  availability     Availability    @default(UNKNOWN)
+  sourceUrl        String?         @map("source_url")
+  lastChecked      DateTime        @default(now()) @map("last_checked")
+  freshnessStatus  FreshnessStatus @default(FRESH) @map("freshness_status")
+  confidence       Float           @default(1.0)
+  isVerified       Boolean         @default(false) @map("is_verified")
+  isSuspicious     Boolean         @default(false) @map("is_suspicious")
+  notes            String?         @db.Text
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  country        Country        @relation(fields: [countryId], references: [id])
+  currency       Currency       @relation(fields: [currencyId], references: [id])
+  seller         Seller?        @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+
+  @@unique([productVariantId, countryId, sellerId])
+  @@index([productVariantId])
+  @@index([countryId])
+  @@index([currencyId])
+  @@index([freshnessStatus])
+  @@index([lastChecked])
+  @@index([isSuspicious])
+  @@map("prices")
+}
+
+model PriceHistory {
+  id               String       @id @default(cuid())
+  productVariantId String       @map("product_variant_id")
+  countryId        String       @map("country_id")
+  currencyId       String       @map("currency_id")
+  sellerId         String?      @map("seller_id")
+  amount           Decimal      @db.Decimal(18, 4)
+  availability     Availability @default(UNKNOWN)
+  sourceUrl        String?      @map("source_url")
+  recordedAt       DateTime     @default(now()) @map("recorded_at")
+  confidence       Float        @default(1.0)
+  note             String?
+
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  country        Country        @relation(fields: [countryId], references: [id])
+  currency       Currency       @relation(fields: [currencyId], references: [id])
+  seller         Seller?        @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+
+  @@index([productVariantId])
+  @@index([countryId])
+  @@index([recordedAt])
+  @@map("price_histories")
+}
+
+model PriceFreshnessConfig {
+  id                    Int      @id @default(autoincrement())
+  freshHours            Int      @default(24) @map("fresh_hours")
+  recentHours           Int      @default(168) @map("recent_hours")
+  agingHours            Int      @default(720) @map("aging_hours")
+  autoResearchEnabled   Boolean  @default(true) @map("auto_research_enabled")
+  researchIntervalHours Int      @default(48) @map("research_interval_hours")
+  maxResearchSources    Int      @default(10) @map("max_research_sources")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@map("price_freshness_config")
+}
+
+// =============================================================================
+// RESEARCH
+// =============================================================================
+
+model ResearchJob {
+  id           String            @id @default(cuid())
+  keyword      String
+  countryId    String            @map("country_id")
+  languageId   String            @map("language_id")
+  categoryId   String?           @map("category_id")
+  depth        Int               @default(5)
+  status       ResearchJobStatus @default(PENDING)
+  startedAt    DateTime?         @map("started_at")
+  completedAt  DateTime?         @map("completed_at")
+  errorMessage String?           @db.Text @map("error_message")
+  postId       String?           @map("post_id")
+  createdById  String            @map("created_by_id")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  country   Country          @relation(fields: [countryId], references: [id])
+  language  Language         @relation(fields: [languageId], references: [id])
+  category  Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  post      Post?            @relation(fields: [postId], references: [id], onDelete: SetNull)
+  createdBy User             @relation(fields: [createdById], references: [id])
+  sources   ResearchSource[]
+
+  @@index([status])
+  @@index([countryId])
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("research_jobs")
+}
+
+model ResearchSource {
+  id              String       @id @default(cuid())
+  jobId           String       @map("job_id")
+  url             String
+  title           String?
+  domain          String
+  tier            SourceTier   @default(TIER2)
+  status          SourceStatus @default(SUCCESS)
+  httpStatus      Int?         @map("http_status")
+  crawledAt       DateTime?    @map("crawled_at")
+  reliability     Float        @default(0.5)
+  isManuallyAdded Boolean      @default(false) @map("is_manually_added")
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  job      ResearchJob     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  facts    SourceFact[]
+  prices   SourcePrice[]
+  headings SourceHeading[]
+
+  @@index([jobId])
+  @@index([domain])
+  @@index([tier])
+  @@index([status])
+  @@map("research_sources")
+}
+
+model SourceFact {
+  id                String   @id @default(cuid())
+  sourceId          String   @map("source_id")
+  factName          String   @map("fact_name")
+  extractedValue    String   @map("extracted_value")
+  normalizedValue   String?  @map("normalized_value")
+  unit              String?
+  category          String?
+  confidence        Float    @default(0.8)
+  isVerified        Boolean  @default(false) @map("is_verified")
+  isConflicting     Boolean  @default(false) @map("is_conflicting")
+  conflictingValues Json?    @map("conflicting_values")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  source ResearchSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId])
+  @@index([factName])
+  @@index([isConflicting])
+  @@map("source_facts")
+}
+
+model SourcePrice {
+  id              String   @id @default(cuid())
+  sourceId        String   @map("source_id")
+  productName     String   @map("product_name")
+  variantName     String?  @map("variant_name")
+  amount          Decimal  @db.Decimal(18, 4)
+  currencyCode    String   @map("currency_code")
+  sellerName      String?  @map("seller_name")
+  sellerId        String?  @map("seller_id")
+  availability    String?
+  extractedAt     DateTime @default(now()) @map("extracted_at")
+  confidence      Float    @default(0.8)
+  isSuspicious    Boolean  @default(false) @map("is_suspicious")
+  suspicionReason String?  @map("suspicion_reason")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  source ResearchSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  seller Seller?        @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+
+  @@index([sourceId])
+  @@index([isSuspicious])
+  @@map("source_prices")
+}
+
+model SourceHeading {
+  id        String   @id @default(cuid())
+  sourceId  String   @map("source_id")
+  level     Int
+  text      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  source ResearchSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId])
+  @@map("source_headings")
+}
+
+model TrustedSource {
+  id        String     @id @default(cuid())
+  domain    String     @unique
+  name      String
+  tier      SourceTier @default(TIER1)
+  notes     String?    @db.Text
+  addedById String     @map("added_by_id")
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  addedBy User @relation(fields: [addedById], references: [id])
+
+  @@index([tier])
+  @@map("trusted_sources")
+}
+
+// =============================================================================
+// ADVERTISEMENT
+// =============================================================================
+
+model AdPlacement {
+  id          String   @id @default(cuid())
+  name        String
+  key         String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  configurations AdConfiguration[]
+
+  @@index([key])
+  @@index([isActive])
+  @@map("ad_placements")
+}
+
+model AdConfiguration {
+  id                      String       @id @default(cuid())
+  placementId             String       @map("placement_id")
+  name                    String
+  adCode                  String       @db.Text @map("ad_code")
+  isActive                Boolean      @default(true) @map("is_active")
+  deviceTarget            DeviceTarget @default(ALL) @map("device_target")
+  pageTypeTarget          Json         @map("page_type_target")
+  displayConditions       Json?        @map("display_conditions")
+  frequency               Int?
+  priority                Int          @default(0)
+  startsAt                DateTime?    @map("starts_at")
+  endsAt                  DateTime?    @map("ends_at")
+  isInterstitial          Boolean      @default(false) @map("is_interstitial")
+  interstitialFrequency   Int?         @map("interstitial_frequency")
+  interstitialDismissible Boolean      @default(true) @map("interstitial_dismissible")
+  createdById             String       @map("created_by_id")
+  createdAt               DateTime     @default(now()) @map("created_at")
+  updatedAt               DateTime     @updatedAt @map("updated_at")
+
+  placement AdPlacement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  createdBy User        @relation(fields: [createdById], references: [id])
+
+  @@index([placementId])
+  @@index([isActive])
+  @@index([priority])
+  @@map("ad_configurations")
+}
+
+// =============================================================================
+// SUBSCRIBERS
+// =============================================================================
+
+model Subscriber {
+  id                String           @id @default(cuid())
+  email             String           @unique
+  name              String?
+  status            SubscriberStatus @default(PENDING)
+  confirmationToken String?          @unique @map("confirmation_token")
+  confirmedAt       DateTime?        @map("confirmed_at")
+  unsubscribedAt    DateTime?        @map("unsubscribed_at")
+  ipAddress         String?          @map("ip_address")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  preferences    SubscriptionPreference[]
+  deliveryEvents EmailDeliveryEvent[]
+
+  @@index([status])
+  @@index([email])
+  @@map("subscribers")
+}
+
+model SubscriptionPreference {
+  id                 String   @id @default(cuid())
+  subscriberId       String   @map("subscriber_id")
+  categoryId         String?  @map("category_id")
+  notifyAllPosts     Boolean  @default(true) @map("notify_all_posts")
+  notifyPriceUpdates Boolean  @default(false) @map("notify_price_updates")
+  notifyDigest       Boolean  @default(true) @map("notify_digest")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  subscriber Subscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  category   Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([subscriberId, categoryId])
+  @@index([subscriberId])
+  @@map("subscription_preferences")
+}
+
+model EmailCampaign {
+  id               String                  @id @default(cuid())
+  subject          String
+  body             String                  @db.Text
+  status           EmailCampaignStatus     @default(DRAFT)
+  targetType       EmailCampaignTargetType @default(ALL) @map("target_type")
+  targetCategoryId String?                 @map("target_category_id")
+  postId           String?                 @map("post_id")
+  scheduledAt      DateTime?               @map("scheduled_at")
+  sentAt           DateTime?               @map("sent_at")
+  totalSent        Int                     @default(0) @map("total_sent")
+  totalFailed      Int                     @default(0) @map("total_failed")
+  createdById      String                  @map("created_by_id")
+  createdAt        DateTime                @default(now()) @map("created_at")
+  updatedAt        DateTime                @updatedAt @map("updated_at")
+
+  category       Category?            @relation(fields: [targetCategoryId], references: [id], onDelete: SetNull)
+  post           Post?                @relation(fields: [postId], references: [id], onDelete: SetNull)
+  createdBy      User                 @relation(fields: [createdById], references: [id])
+  deliveryEvents EmailDeliveryEvent[]
+
+  @@index([status])
+  @@index([createdById])
+  @@index([scheduledAt])
+  @@map("email_campaigns")
+}
+
+model EmailDeliveryEvent {
+  id           String              @id @default(cuid())
+  campaignId   String              @map("campaign_id")
+  subscriberId String              @map("subscriber_id")
+  status       EmailDeliveryStatus @default(SENT)
+  sentAt       DateTime?           @map("sent_at")
+  errorMessage String?             @map("error_message")
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  campaign   EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  subscriber Subscriber    @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
+  @@index([subscriberId])
+  @@index([status])
+  @@map("email_delivery_events")
+}
+
+// =============================================================================
+// THEMES & UI
+// =============================================================================
+
+model ThemeConfig {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  label         String
+  isActive      Boolean   @default(false) @map("is_active")
+  config        Json
+  activatedAt   DateTime? @map("activated_at")
+  activatedById String?   @map("activated_by_id")
+
+  activatedBy User? @relation(fields: [activatedById], references: [id], onDelete: SetNull)
+
+  @@index([isActive])
+  @@map("theme_configs")
+}
+
+model NavigationMenu {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  label     String
+  location  MenuLocation @default(HEADER)
+  isActive  Boolean      @default(true) @map("is_active")
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  items MenuItem[]
+
+  @@index([location])
+  @@map("navigation_menus")
+}
+
+model MenuItem {
+  id        String   @id @default(cuid())
+  menuId    String   @map("menu_id")
+  parentId  String?  @map("parent_id")
+  label     String
+  url       String
+  target    String   @default("_self")
+  itemOrder Int      @default(0) @map("item_order")
+  icon      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  menu     NavigationMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parent   MenuItem?      @relation("MenuItemHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children MenuItem[]     @relation("MenuItemHierarchy")
+
+  @@index([menuId])
+  @@index([parentId])
+  @@map("menu_items")
+}
+
+model WidgetArea {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  label     String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  widgets Widget[]
+
+  @@index([slug])
+  @@map("widget_areas")
+}
+
+model Widget {
+  id          String     @id @default(cuid())
+  areaId      String     @map("area_id")
+  type        WidgetType
+  title       String?
+  config      Json
+  widgetOrder Int        @default(0) @map("widget_order")
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  area WidgetArea @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  @@index([areaId])
+  @@index([type])
+  @@index([isActive])
+  @@map("widgets")
+}
+
+// =============================================================================
+// JOBS & NOTIFICATIONS
+// =============================================================================
+
+model ScheduledJob {
+  id             String           @id @default(cuid())
+  name           String
+  type           ScheduledJobType
+  cronExpression String           @map("cron_expression")
+  isActive       Boolean          @default(true) @map("is_active")
+  lastRunAt      DateTime?        @map("last_run_at")
+  nextRunAt      DateTime?        @map("next_run_at")
+  lastStatus     String?          @map("last_status")
+  lastError      String?          @db.Text @map("last_error")
+  config         Json?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  runs JobRun[]
+
+  @@index([type])
+  @@index([isActive])
+  @@index([nextRunAt])
+  @@map("scheduled_jobs")
+}
+
+model JobRun {
+  id          String       @id @default(cuid())
+  jobId       String       @map("job_id")
+  startedAt   DateTime     @default(now()) @map("started_at")
+  completedAt DateTime?    @map("completed_at")
+  status      JobRunStatus @default(RUNNING)
+  log         String?      @db.Text
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  job ScheduledJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@index([status])
+  @@index([startedAt])
+  @@map("job_runs")
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  type       String
+  title      String
+  message    String   @db.Text
+  isRead     Boolean  @default(false) @map("is_read")
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// =============================================================================
+// SETTINGS
+// =============================================================================
+
+model Setting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String   @db.Text
+  group       String   @default("general")
+  description String?
+  isPublic    Boolean  @default(false) @map("is_public")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([group])
+  @@index([isPublic])
+  @@map("settings")
+}

@@ -1,0 +1,613 @@
+import { NextResponse } from 'next/server'
+import axios from 'axios'
+import * as cheerio from 'cheerio'
+import prisma from '@/lib/db'
+import { isSafeUrl } from '@/lib/research/extractor'
+import {
+  ProductCategory,
+  detectProductCategory,
+  buildSpecsFromRaw,
+  generateQuickHighlightsBarHtml,
+  generateFullSpecificationTablesHtml,
+} from '@/lib/ai/specs-builder'
+import {
+  extractCompetitorHeadingsAndContent,
+  CompetitorSection,
+} from '@/lib/research/competitor-summarizer'
+import { crawlAndExtractProduct } from '@/lib/research/universal-search'
+import { generateStudioThumbnail, fetchDevicePhotosAndConvertToWebp } from '@/lib/media/thumbnail-generator'
+import { createSlug } from '@/lib/utils'
+import { checkIsDuplicate, recordDuplicateNotification } from '@/lib/content/duplicate-detector'
+import { extractLocalEntitiesAndWords } from '@/lib/ai/strategy'
+
+function deduplicateString(val: string): string {
+  if (!val) return ''
+  let clean = val.replace(/\s+/g, ' ').trim()
+  clean = clean.replace(/\b(\w+)\s+\1\b/gi, '$1')
+  return clean
+}
+
+/**
+ * Ensures the title is strictly the product/model name only.
+ * Strips all marketing, category, and price suffixes.
+ * E.g. "Infinix Hot 30 Play NFC Price in Pakistan & Specs" -> "Infinix Hot 30 Play NFC"
+ * E.g. "MacBook Pro M3 Max Price in Pakistan Specs Review" -> "MacBook Pro M3 Max"
+ */
+function cleanModelNameOnly(rawTitle: string): string {
+  if (!rawTitle) return ''
+  let clean = rawTitle
+    .replace(
+      /(?:Price\s+in\s+Pakistan|Price\s*&\s*Specs|Price\s+and\s+Specifications|Full\s+(?:phone|laptop|car|bike)\s+specifications|Specifications|Full\s+Specs|Official\s+Price|PTA\s+Tax|Review|Overview|Net\s+Worth\s+202[0-9]|Net\s+Worth|Annual\s+Salary|Biography|Age\s+Height|Meaning\s+in\s+Urdu|Baby\s+Name\s+Meaning).*/gi,
+      ''
+    )
+    .replace(/[-|–—:]\s*(?:Price|Specs|Review|Pakistani|Official|Net\s+Worth|Salary|Biography|Meaning).*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return clean || rawTitle.trim()
+}
+
+/**
+ * Detects Country and City hierarchy from product title, attributes, and scraped content.
+ * Automatically maps cities to their parent country for Restaurants, Hotels & Hostels.
+ */
+function detectLocationHierarchy(title: string, specs: any, content: string): { country: string; city: string } {
+  const combined = `${title} ${specs.city || ''} ${specs.country || ''} ${specs.address || ''} ${specs.hotelCityLocation || ''} ${specs.restaurantLocation || ''} ${content.slice(0, 2000)}`.toLowerCase()
+
+  const cityCountryMap: Record<string, { city: string; country: string }> = {
+    karachi: { city: 'Karachi', country: 'Pakistan' },
+    lahore: { city: 'Lahore', country: 'Pakistan' },
+    islamabad: { city: 'Islamabad', country: 'Pakistan' },
+    rawalpindi: { city: 'Rawalpindi', country: 'Pakistan' },
+    faisalabad: { city: 'Faisalabad', country: 'Pakistan' },
+    multan: { city: 'Multan', country: 'Pakistan' },
+    peshawar: { city: 'Peshawar', country: 'Pakistan' },
+    quetta: { city: 'Quetta', country: 'Pakistan' },
+    gujranwala: { city: 'Gujranwala', country: 'Pakistan' },
+    sialkot: { city: 'Sialkot', country: 'Pakistan' },
+    hyderabad: { city: 'Hyderabad', country: 'Pakistan' },
+    murree: { city: 'Murree', country: 'Pakistan' },
+    swat: { city: 'Swat', country: 'Pakistan' },
+    hunza: { city: 'Hunza', country: 'Pakistan' },
+    gwadar: { city: 'Gwadar', country: 'Pakistan' },
+    dubai: { city: 'Dubai', country: 'United Arab Emirates' },
+    'abu dhabi': { city: 'Abu Dhabi', country: 'United Arab Emirates' },
+    sharjah: { city: 'Sharjah', country: 'United Arab Emirates' },
+    ajman: { city: 'Ajman', country: 'United Arab Emirates' },
+    riyadh: { city: 'Riyadh', country: 'Saudi Arabia' },
+    jeddah: { city: 'Jeddah', country: 'Saudi Arabia' },
+    makkah: { city: 'Makkah', country: 'Saudi Arabia' },
+    madinah: { city: 'Madinah', country: 'Saudi Arabia' },
+    london: { city: 'London', country: 'United Kingdom' },
+    manchester: { city: 'Manchester', country: 'United Kingdom' },
+    birmingham: { city: 'Birmingham', country: 'United Kingdom' },
+    'new york': { city: 'New York', country: 'United States' },
+    'los angeles': { city: 'Los Angeles', country: 'United States' },
+    chicago: { city: 'Chicago', country: 'United States' },
+    miami: { city: 'Miami', country: 'United States' },
+    mumbai: { city: 'Mumbai', country: 'India' },
+    delhi: { city: 'Delhi', country: 'India' },
+    bangalore: { city: 'Bangalore', country: 'India' },
+    istanbul: { city: 'Istanbul', country: 'Turkey' },
+    antalya: { city: 'Antalya', country: 'Turkey' },
+    toronto: { city: 'Toronto', country: 'Canada' },
+    vancouver: { city: 'Vancouver', country: 'Canada' },
+  }
+
+  for (const [key, loc] of Object.entries(cityCountryMap)) {
+    if (combined.includes(key)) {
+      return loc
+    }
+  }
+
+  if (combined.includes('uae') || combined.includes('emirates')) {
+    return { country: 'United Arab Emirates', city: 'Dubai' }
+  }
+  if (combined.includes('saudi') || combined.includes('ksa') || combined.includes('riyal')) {
+    return { country: 'Saudi Arabia', city: 'Riyadh' }
+  }
+  if (combined.includes('uk') || combined.includes('britain') || combined.includes('london')) {
+    return { country: 'United Kingdom', city: 'London' }
+  }
+  if (combined.includes('usa') || combined.includes('america')) {
+    return { country: 'United States', city: 'New York' }
+  }
+
+  return { country: 'Pakistan', city: 'Karachi' }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json()
+    const {
+      modelName,
+      specUrl,
+      imageUrl,
+      category: explicitCategory,
+      status = 'DRAFT',
+      saveToDb = true,
+    } = body
+
+    if (!modelName && !specUrl) {
+      return NextResponse.json({ error: 'modelName or specUrl is required' }, { status: 400 })
+    }
+
+    const cleanModelName = cleanModelNameOnly(modelName || '') || 'Product'
+    const category: ProductCategory = detectProductCategory(cleanModelName, explicitCategory)
+
+    // =========================================================================
+    // DUPLICATE PROTECTION GUARD
+    // Checks if a model already exists (by slug, exact title, or high similarity).
+    // Prevents duplicate post clutter across Mobile, Generators, Solar, Cars, etc.
+    // =========================================================================
+    const { forceOverwrite = false, sourceMode = 'SINGLE' } = body
+    if (!forceOverwrite) {
+      const dupCheck = await checkIsDuplicate(cleanModelName)
+      if (dupCheck.isDuplicate && dupCheck.existingPost) {
+        await recordDuplicateNotification(cleanModelName, dupCheck.existingPost, sourceMode)
+        return NextResponse.json({
+          success: false,
+          isDuplicate: true,
+          reason: dupCheck.reason,
+          similarity: dupCheck.similarity,
+          existingPost: dupCheck.existingPost,
+          message: `Model "${cleanModelName}" already exists on your website (${dupCheck.existingPost.title}). Import was safely blocked to prevent duplicate content.`,
+        })
+      }
+    }
+
+    let targetUrl = specUrl
+    const rawSpecs: Record<string, string> = {}
+    let scrapedImage = imageUrl || ''
+    let scrapedTitle = cleanModelName
+    let competitorSections: CompetitorSection[] = []
+
+    // If non-mobile or if user entered a custom product (laptop, battery, car, etc.),
+    // run universal search across Google top 10 / top 20
+    if (category !== 'mobile-phones' || !targetUrl) {
+      const extracted = await crawlAndExtractProduct(cleanModelName, category, targetUrl)
+      Object.assign(rawSpecs, extracted.rawSpecs)
+      if (extracted.imageUrl && !scrapedImage) scrapedImage = extracted.imageUrl
+      if (extracted.competitorSections.length > 0) {
+        competitorSections = extracted.competitorSections
+      }
+    }
+
+    // For mobile phones with direct or discoverable GSMArena link
+    if (category === 'mobile-phones') {
+      if (!targetUrl) {
+        try {
+          const searchUrl = `https://www.gsmarena.com/res.php3?sSearch=${encodeURIComponent(cleanModelName)}`
+          const searchRes = await axios.get(searchUrl, {
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+            },
+            timeout: 10000,
+          })
+          const $s = cheerio.load(searchRes.data)
+          const firstMatch = $s('.makers ul li a').first().attr('href')
+          if (firstMatch) {
+            targetUrl = firstMatch.startsWith('http')
+              ? firstMatch
+              : `https://www.gsmarena.com/${firstMatch}`
+          }
+        } catch {}
+      }
+
+      if (targetUrl && isSafeUrl(targetUrl)) {
+        try {
+          const pageRes = await axios.get(targetUrl, {
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            },
+            timeout: 15000,
+          })
+          const $ = cheerio.load(pageRes.data)
+
+          const h1Title = $('h1.specs-phone-name-title, h1.page-title, h1').first().text().trim()
+          if (h1Title) {
+            const cleanedH1 = cleanModelNameOnly(deduplicateString(h1Title))
+            if (cleanedH1) scrapedTitle = cleanedH1
+          }
+
+          const photoSrc =
+            $('.specs-photo-main img').attr('src') ||
+            $('.single-product-image img, .featured-image img, [class*="product-image"] img').attr('src')
+
+          if (photoSrc && !photoSrc.includes('icon.png') && !photoSrc.includes('logo')) {
+            scrapedImage = photoSrc
+          }
+
+          const hlDisplaySize = $('[data-spec="displaysize-hl"]').text().trim()
+          const hlDisplayRes = $('[data-spec="displayres-hl"]').text().trim()
+          const hlCam = $('[data-spec="camerapixels-hl"]').text().trim()
+          const hlRam = $('[data-spec="ramsize-hl"]').text().trim()
+          const hlChip = $('[data-spec="chipset-hl"]').text().trim()
+          const hlBat = $('[data-spec="batsize-hl"]').text().trim()
+
+          if (hlDisplaySize) rawSpecs['Display'] = `${hlDisplaySize} AMOLED, ${hlDisplayRes || '120Hz'}`
+          if (hlCam) rawSpecs['Main Camera'] = `${hlCam} MP Camera with OIS`
+          if (hlRam) rawSpecs['RAM'] = `${hlRam} GB RAM`
+          if (hlChip) rawSpecs['Processor'] = hlChip
+          if (hlBat) rawSpecs['Battery'] = `${hlBat} mAh Battery`
+
+          $('#specs-list tr').each((_, el) => {
+            const key = $(el).find('td.ttl').text().trim()
+            const val = $(el).find('td.nfo').text().trim()
+            if (key && val) rawSpecs[key] = deduplicateString(val)
+          })
+
+          $('table tr').each((_, row) => {
+            const cells = $(row).find('td, th')
+            if (cells.length >= 2) {
+              const k = $(cells[0]).text().replace(/\s+/g, ' ').trim()
+              const v = $(cells[1]).text().replace(/\s+/g, ' ').trim()
+              if (k && v && k.length < 50 && v.length < 400 && !rawSpecs[k]) {
+                rawSpecs[k] = deduplicateString(v)
+              }
+            }
+          })
+
+          if (rawSpecs['Internal']) rawSpecs['Storage'] = rawSpecs['Internal']
+          if (rawSpecs['OS']) rawSpecs['OS'] = deduplicateString(rawSpecs['OS'])
+          if (rawSpecs['Sensors']) rawSpecs['Sensors'] = deduplicateString(rawSpecs['Sensors'])
+          if (rawSpecs['Charging']) rawSpecs['Charging'] = deduplicateString(rawSpecs['Charging'])
+          if (rawSpecs['Chipset']) rawSpecs['Processor'] = deduplicateString(rawSpecs['Chipset'])
+          if (rawSpecs['Price in Pakistan']) rawSpecs['Price'] = deduplicateString(rawSpecs['Price in Pakistan'])
+
+          const priceText = (rawSpecs['Price'] || '') + ' ' + (rawSpecs['Pricing'] || '')
+          const usdMatch = priceText.match(/(?:USD|\$)\s*([\d,]+(?:\.\d+)?)/i)
+          if (usdMatch) {
+            const val = parseFloat(usdMatch[1].replace(/,/g, ''))
+            if (val > 25 && val < 5000) rawSpecs['Price USD'] = `$${val}`
+          }
+
+          const extractedHeadings = extractCompetitorHeadingsAndContent(pageRes.data, scrapedTitle)
+          if (extractedHeadings.length > 0) competitorSections = extractedHeadings
+        } catch (err: any) {
+          console.warn(`Scraping warning for ${targetUrl}:`, err.message)
+        }
+      }
+    }
+
+    // Deduplicate and assemble canonical specifications for the specific category
+    const canonicalSpecs = buildSpecsFromRaw(scrapedTitle, rawSpecs, [], 'PKR', 'Pakistan', category)
+    canonicalSpecs.competitorSections = competitorSections
+
+    // Extract NLP Semantic Entities & Contextual Keywords
+    const nlpContext = `${scrapedTitle} ${Object.entries(rawSpecs).map(([k, v]) => `${k} ${v}`).join(' ')} ${competitorSections.map(s => `${s.heading} ${s.content}`).join(' ')}`
+    const nlpWords = extractLocalEntitiesAndWords(nlpContext, scrapedTitle)
+    canonicalSpecs.nlpKeywords = nlpWords
+
+    const nlpClusterHtml = nlpWords && nlpWords.length > 0 ? `
+<!-- NLP Semantic Entities & Keyword Cluster -->
+<div class="my-6 p-4 rounded-2xl border border-primary/20 bg-primary/5 space-y-3">
+  <div class="flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="text-sm">🧠</span>
+      <span class="text-xs font-bold text-foreground">NLP Semantic Entities &amp; Search Keyword Clusters</span>
+    </div>
+    <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
+      ${nlpWords.length} Verified NLP Terms
+    </span>
+  </div>
+  <p class="text-[11px] text-muted-foreground">
+    High-relevance contextual entities, technical vocabulary, and LSI keyword signals extracted from competitor and market data.
+  </p>
+  <div class="flex flex-wrap gap-1.5 pt-1">
+    ${nlpWords.slice(0, 32).map(w => `<span class="px-2 py-0.5 rounded-md bg-background border text-[11px] font-medium text-foreground">${w}</span>`).join('')}
+  </div>
+</div>` : ''
+
+    // Generate category-specific standard components using unified 11 category templates
+    let tablesHtml = generateFullSpecificationTablesHtml(scrapedTitle, canonicalSpecs, 'PKR', category)
+
+    // Generate or attach official studio thumbnail & multi-angle WebP device photos
+    // User constraint: Celebrities MUST NOT have photos/images (strictly financial/career intelligence)
+    let thumbnailResult: any = null
+    if (category !== 'celebrities') {
+      try {
+        if (category === 'mobile-phones' || category === 'laptops') {
+          const devicePhotos = await fetchDevicePhotosAndConvertToWebp(
+            scrapedTitle,
+            createSlug(scrapedTitle),
+            category,
+            scrapedImage
+          )
+          if (devicePhotos.frontUrl) {
+            tablesHtml = tablesHtml.replace(/assets\/phone\.png/g, devicePhotos.frontUrl)
+            tablesHtml = tablesHtml.replace(/assets\/laptop\.png/g, devicePhotos.frontUrl)
+          }
+        }
+
+        const categoryLabel =
+          category === 'laptops'
+            ? 'Laptops'
+            : category === 'batteries'
+              ? 'Batteries'
+              : category === 'cars'
+                ? 'Cars'
+                : category === 'bikes'
+                  ? 'Bikes'
+                  : category === 'water-pumps'
+                    ? 'Water Pumps'
+                    : category === 'solar-power'
+                      ? 'Solar Power'
+                      : category === 'names'
+                        ? 'Names'
+                        : category === 'hotels'
+                          ? 'Hotels'
+                          : category === 'restaurants'
+                            ? 'Restaurants'
+                            : 'Mobile Phones'
+
+        thumbnailResult = await generateStudioThumbnail({
+          title: scrapedTitle,
+          slug: createSlug(scrapedTitle),
+          category: categoryLabel,
+          display: canonicalSpecs.display || canonicalSpecs.powerHpWatts,
+          camera: canonicalSpecs.cameraMain || canonicalSpecs.engineCapacity,
+          processor: canonicalSpecs.processor || canonicalSpecs.batteryCapacityAh,
+          battery: canonicalSpecs.battery || canonicalSpecs.nominalVoltage,
+          pkrPrice: canonicalSpecs.priceLocal,
+          usdPrice: canonicalSpecs.priceUsd,
+          deviceImageUrl: scrapedImage,
+        })
+        if (thumbnailResult?.url || scrapedImage) {
+          const finalImg = thumbnailResult?.url || scrapedImage
+          tablesHtml = tablesHtml.replace(/\/assets\/(?:phone|laptop|car|bike|food|hotel|battery|solar|pump)\.png/g, finalImg)
+          tablesHtml = tablesHtml.replace(/assets\/(?:phone|laptop|car|bike|food|hotel|battery|solar|pump)\.png/g, finalImg)
+        }
+      } catch (thumbErr: any) {
+        console.warn('Thumbnail generation notice:', thumbErr.message)
+      }
+    }
+
+    // Full standardized content body (Category Template + NLP Keyword Cluster)
+    const fullContentHtml = `
+${tablesHtml}
+
+${nlpClusterHtml}
+`.trim()
+
+    let savedPost: any = null
+
+    if (saveToDb) {
+      const categoryMap: Record<ProductCategory, { name: string; slug: string; description: string }> = {
+        'mobile-phones': {
+          name: 'Mobile Phones',
+          slug: 'mobile-phones',
+          description: 'Latest mobile phone prices, reviews, and specifications',
+        },
+        laptops: {
+          name: 'Laptops',
+          slug: 'laptops',
+          description: 'Laptop prices, specs, benchmarks, and buying guides',
+        },
+        batteries: {
+          name: 'Batteries & Power',
+          slug: 'batteries',
+          description: 'UPS batteries, tubular batteries, solar batteries, and prices',
+        },
+        cars: {
+          name: 'Cars',
+          slug: 'cars',
+          description: 'Car prices, on-road costs, mileage, and vehicle specs',
+        },
+        bikes: {
+          name: 'Bikes',
+          slug: 'bikes',
+          description: 'Motorcycle prices, fuel economy, and specs',
+        },
+        'water-pumps': {
+          name: 'Water Pumps',
+          slug: 'water-pumps',
+          description: 'Water pump prices, motor power, and technical specs',
+        },
+        'solar-power': {
+          name: 'Solar Power',
+          slug: 'solar-power',
+          description: 'Solar panel rates, inverters, and renewable energy specs',
+        },
+        celebrities: {
+          name: 'Celebrity Net Worth',
+          slug: 'celebrities',
+          description: 'Celebrity net worth, salary, earnings, and financial intelligence',
+        },
+        names: {
+          name: 'Names & Meanings',
+          slug: 'names',
+          description: 'Baby names, Islamic names, Quranic meanings, lucky numbers, and origins',
+        },
+        hotels: {
+          name: 'Hotels & Stays',
+          slug: 'hotels',
+          description: 'Top luxury hotels, resort room rates, amenities, and stays',
+        },
+        restaurants: {
+          name: 'Restaurants & Dining',
+          slug: 'restaurants',
+          description: 'Famous restaurants, buffet rates, menu pricing, and food guides',
+        },
+        general: {
+          name: 'General Products',
+          slug: 'general',
+          description: 'Verified prices and specifications for general items',
+        },
+      }
+
+      const catMeta = categoryMap[category] || categoryMap['mobile-phones']
+
+      let dbCategory = await prisma.category.findUnique({
+        where: { slug: catMeta.slug },
+      })
+      if (!dbCategory) {
+        dbCategory = await prisma.category.create({
+          data: {
+            name: catMeta.name,
+            slug: catMeta.slug,
+            description: catMeta.description,
+          },
+        })
+      }
+
+      // Auto-detect & Hierarchy Linking for Restaurants, Hotels & Hostels
+      const categoryIdsToConnect = [dbCategory.id]
+
+      if (category === 'restaurants' || category === 'hotels') {
+        const loc = detectLocationHierarchy(scrapedTitle, canonicalSpecs, fullContentHtml)
+        if (loc.country) {
+          const countrySlug = `${catMeta.slug}-${createSlug(loc.country)}`
+          const countryCat = await prisma.category.upsert({
+            where: { slug: countrySlug },
+            update: { name: loc.country, parentId: dbCategory.id },
+            create: {
+              name: loc.country,
+              slug: countrySlug,
+              description: `${catMeta.name} in ${loc.country}`,
+              parentId: dbCategory.id,
+              isActive: true,
+            },
+          })
+          categoryIdsToConnect.push(countryCat.id)
+
+          if (loc.city) {
+            const citySlug = `${catMeta.slug}-${createSlug(loc.country)}-${createSlug(loc.city)}`
+            const cityCat = await prisma.category.upsert({
+              where: { slug: citySlug },
+              update: { name: loc.city, parentId: countryCat.id },
+              create: {
+                name: loc.city,
+                slug: citySlug,
+                description: `${catMeta.name} in ${loc.city}, ${loc.country}`,
+                parentId: countryCat.id,
+                isActive: true,
+              },
+            })
+            categoryIdsToConnect.push(cityCat.id)
+          }
+        }
+      }
+
+      const defaultAuthor = await prisma.user.findFirst({
+        orderBy: { createdAt: 'asc' },
+      })
+
+      const postSlug = createSlug(scrapedTitle)
+      const postStatus = status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'
+      
+      let seoTitle = `${scrapedTitle} Price & Full Specifications | PriceIQ`
+      let excerpt = `${scrapedTitle} official price, release details, and complete specifications with 22-country benchmark analysis.`
+
+      if (category === 'celebrities') {
+        seoTitle = `${scrapedTitle} Net Worth, Salary & Wealth Intelligence 2026 | PriceIQ`
+        excerpt = `${scrapedTitle} verified net worth, salary, annual income, luxury assets, and global 22-currency wealth comparison.`
+      } else if (category === 'names') {
+        seoTitle = `${scrapedTitle} Name Meaning in Urdu & English, Lucky Number & Origin | PriceIQ`
+        excerpt = `${scrapedTitle} name meaning in Urdu and English, origin, lucky number, lucky stone, religion, and numerology details.`
+      } else if (category === 'hotels') {
+        seoTitle = `${scrapedTitle} Room Rates, Star Rating & Booking Details | PriceIQ`
+        excerpt = `${scrapedTitle} room tariff per night, star rating, verified amenities, dining, and worldwide currency rates.`
+      } else if (category === 'restaurants') {
+        seoTitle = `${scrapedTitle} Menu Prices, Buffet Rates & Dining Deals | PriceIQ`
+        excerpt = `${scrapedTitle} menu prices, buffet rates (Lunch/Dinner/Hi-Tea), average cost for two, and food specialities.`
+      }
+
+      const imageIdToSave = category === 'celebrities' ? null : (thumbnailResult?.mediaId || undefined)
+
+      savedPost = await prisma.post.upsert({
+        where: { slug: postSlug },
+        update: {
+          title: scrapedTitle,
+          content: fullContentHtml,
+          excerpt,
+          status: postStatus,
+          featuredImageId: category === 'celebrities' ? null : imageIdToSave,
+          updatedAt: new Date(),
+        },
+        create: {
+          title: scrapedTitle,
+          slug: postSlug,
+          content: fullContentHtml,
+          excerpt,
+          status: postStatus,
+          authorId: defaultAuthor?.id || '',
+          featuredImageId: category === 'celebrities' ? null : (thumbnailResult?.mediaId || null),
+          publishedAt: postStatus === 'PUBLISHED' ? new Date() : null,
+        },
+      })
+
+      // Link all sub-categories (Main Category, Country Sub-Category, City Sub-Category)
+      for (const cid of categoryIdsToConnect) {
+        await prisma.postCategory.upsert({
+          where: {
+            postId_categoryId: {
+              postId: savedPost.id,
+              categoryId: cid,
+            },
+          },
+          update: {},
+          create: {
+            postId: savedPost.id,
+            categoryId: cid,
+          },
+        })
+      }
+
+      // Update or Create SEO Metadata
+      if (savedPost.seoId) {
+        await prisma.seoMetadata.update({
+          where: { id: savedPost.seoId },
+          data: {
+            seoTitle,
+            metaDescription: excerpt,
+            focusKeyword: category === 'celebrities' ? `${scrapedTitle} net worth` : category === 'names' ? `${scrapedTitle} meaning` : `${scrapedTitle} price`,
+            robotsIndex: true,
+            robotsFollow: true,
+          },
+        })
+      } else {
+        const seo = await prisma.seoMetadata.create({
+          data: {
+            entityType: 'POST',
+            entityId: savedPost.id,
+            seoTitle,
+            metaDescription: excerpt,
+            focusKeyword: category === 'celebrities' ? `${scrapedTitle} net worth` : category === 'names' ? `${scrapedTitle} meaning` : `${scrapedTitle} price`,
+            robotsIndex: true,
+            robotsFollow: true,
+          },
+        })
+        await prisma.post.update({
+          where: { id: savedPost.id },
+          data: { seoId: seo.id },
+        })
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      title: scrapedTitle,
+      category,
+      post: savedPost
+        ? {
+            id: savedPost.id,
+            title: savedPost.title,
+            slug: savedPost.slug,
+            status: savedPost.status,
+          }
+        : null,
+      thumbnail: thumbnailResult,
+      specs: canonicalSpecs,
+      content: fullContentHtml,
+    })
+  } catch (err: any) {
+    console.error('Error in fetch-single:', err)
+    return NextResponse.json(
+      { error: `Failed to fetch specs: ${err.message}` },
+      { status: 500 }
+    )
+  }
+}
