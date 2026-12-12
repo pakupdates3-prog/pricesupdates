@@ -1369,6 +1369,12 @@ export function renderCategoryTemplateHtml(
   const templateFilename = TEMPLATE_FILE_MAP[cat] || '01-mobile-phones.html'
   let html = loadTemplateFile(templateFilename)
 
+  // 0. Templates are full demo pages: drop their own site header (logo/menu/"copy code" button)
+  //    and the "DESIGN DEMO" banner. The article lives inside our own site layout instead.
+  html = html
+    .replace(/<body>\s*<header\b[\s\S]*?<\/header>/i, '<body>')
+    .replace(/<div class="(?:demo-banner|demo-note)">[\s\S]*?<\/div>/i, '')
+
   // 1. Build all placeholder replacements
   const replacements = buildTemplateReplacements(cleanTopic, specs, cat, currency)
 
