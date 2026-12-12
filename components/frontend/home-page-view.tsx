@@ -73,7 +73,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
     ? `Geprüfte Marktpreise für Deutschland in ${market.currency} (${market.currencySymbol}), technische Daten und weltweiter Vergleich über 65 Länder.`
     : isFr
     ? `Prix réels vérifiés en France en ${market.currency} (${market.currencySymbol}), fiches techniques et analyse comparative dans plus de 65 pays.`
-    : `Verified actual retail rates in ${market.name} (${market.currency} ${market.currencySymbol}), technical specifications, and live benchmarks across 65 global markets.`
+    : `Verified actual retail rates in ${market.name} (${market.currency === market.currencySymbol ? market.currency : `${market.currency} ${market.currencySymbol}`}), technical specifications, and live benchmarks across 65 global markets.`
 
   const heroPlaceholder = isEs
     ? `Buscar Samsung Galaxy S25, móviles por precio en España...`

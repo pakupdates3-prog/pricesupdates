@@ -71,20 +71,26 @@ export async function middleware(request: NextRequest) {
 
   // Country & Localization Detection
   const cookieCountry = request.cookies.get('user_country')?.value
-  const detectedCountry = (
-    cookieCountry ||
+  const geoHeaderCountry = (
     request.headers.get('x-vercel-ip-country') ||
     request.headers.get('cf-ipcountry') ||
     request.headers.get('x-country-code') ||
-    'PK'
+    ''
   ).toUpperCase()
+  // Cloudflare sends XX (unknown) / T1 (Tor) when it cannot resolve a country
+  const validGeo = /^[A-Z]{2}$/.test(geoHeaderCountry) && geoHeaderCountry !== 'XX' && geoHeaderCountry !== 'T1'
+  const detectedCountry = (cookieCountry || (validGeo ? geoHeaderCountry : '') || 'PK').toUpperCase()
 
-  // Security & Country headers for all responses
-  const response = NextResponse.next()
+  // Forward the detected country to pages on the REQUEST (pages read request headers),
+  // so the very first visit already renders the visitor's own country.
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set('x-user-country', detectedCountry)
+  const response = NextResponse.next({ request: { headers: requestHeaders } })
   response.headers.set('x-user-country', detectedCountry)
 
-  if (!cookieCountry && detectedCountry) {
-    response.cookies.set('user_country', detectedCountry, {
+  // Only remember a country when it was really detected (never store the PK fallback)
+  if (!cookieCountry && validGeo) {
+    response.cookies.set('user_country', geoHeaderCountry, {
       path: '/',
       maxAge: 60 * 60 * 24 * 365,
       sameSite: 'lax',
