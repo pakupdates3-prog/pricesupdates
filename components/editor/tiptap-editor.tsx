@@ -100,6 +100,84 @@ interface TiptapEditorProps {
   className?: string
 }
 
+/**
+ * Edits an article exactly as it is displayed (the browser keeps every tag, class, style and block).
+ * Used for articles whose design the rich-text editor cannot represent, so editing is never blocked.
+ */
+function DirectEditor({ html, onHtml }: { html: string; onHtml: (h: string) => void }) {
+  const ref = React.useRef<HTMLIFrameElement>(null)
+  const onHtmlRef = React.useRef(onHtml)
+  onHtmlRef.current = onHtml
+  const doc = React.useMemo(
+    () =>
+      `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;outline:none}</style></head><body>${html}</body></html>`,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [html]
+  )
+
+  const onLoad = () => {
+    const d = ref.current?.contentDocument
+    if (!d || !d.body) return
+    d.body.contentEditable = 'true'
+    d.body.addEventListener('input', () => onHtmlRef.current(d.body.innerHTML))
+    d.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement | null)?.closest?.('a')) e.preventDefault()
+    })
+  }
+
+  const run = (cmd: string, arg?: string) => {
+    const d = ref.current?.contentDocument
+    if (!d) return
+    ref.current?.contentWindow?.focus()
+    d.execCommand(cmd, false, arg)
+    onHtmlRef.current(d.body.innerHTML)
+  }
+
+  const Btn = ({ label, onClick, title }: { label: string; onClick: () => void; title: string }) => (
+    <button
+      type="button"
+      title={title}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className="px-2 py-1 rounded text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {label}
+    </button>
+  )
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/30 px-2 py-1">
+        <Btn label="B" title="Bold" onClick={() => run('bold')} />
+        <Btn label="I" title="Italic" onClick={() => run('italic')} />
+        <Btn label="U" title="Underline" onClick={() => run('underline')} />
+        <Btn label="H2" title="Heading 2" onClick={() => run('formatBlock', 'h2')} />
+        <Btn label="H3" title="Heading 3" onClick={() => run('formatBlock', 'h3')} />
+        <Btn label="P" title="Paragraph" onClick={() => run('formatBlock', 'p')} />
+        <Btn
+          label="Link"
+          title="Add link to the selected text"
+          onClick={() => {
+            const url = window.prompt('Link URL:')
+            if (url) run('createLink', url)
+          }}
+        />
+        <Btn label="Unlink" title="Remove link" onClick={() => run('unlink')} />
+        <Btn label="Undo" title="Undo" onClick={() => run('undo')} />
+        <Btn label="Redo" title="Redo" onClick={() => run('redo')} />
+      </div>
+      <iframe
+        ref={ref}
+        title="Article editor"
+        sandbox="allow-same-origin"
+        srcDoc={doc}
+        onLoad={onLoad}
+        className="block w-full h-[70vh] min-h-[420px] bg-white border-0"
+      />
+    </div>
+  )
+}
+
 export function TiptapEditor({
   value,
   onChange,
@@ -111,6 +189,14 @@ export function TiptapEditor({
   const [designed, setDesigned] = React.useState(false)
   const [lost, setLost] = React.useState<string[]>([])
   const [codeValue, setCodeValue] = React.useState(value || '')
+  // html the direct (on-page) editor was opened with; it must not change while the user types
+  const [directHtml, setDirectHtml] = React.useState(value || '')
+  const lastEmitted = React.useRef<string | null>(null)
+  const emit = (html: string) => {
+    lastEmitted.current = html
+    setCodeValue(html)
+    onChange(html)
+  }
   const [isFullscreen, setIsFullscreen] = React.useState(false)
 
   const editor = useEditor({
@@ -177,60 +263,50 @@ export function TiptapEditor({
       },
     },
     onUpdate: ({ editor }) => {
-      const html = editor.getHTML()
-      setCodeValue(html)
-      onChange(html)
+      emit(editor.getHTML())
     },
   })
 
-  // Synchronize when value changes externally
+  // Synchronize when value changes from outside (import, AI generator, loading another article)
   React.useEffect(() => {
-    if (designed) return
-    if (editor && value !== editor.getHTML()) {
-      editor.commands.setContent(value)
-      setCodeValue(value)
-      // Safety: if the visual editor dropped anything, never let it overwrite the article
-      const missing = lostTags(value, editor.getHTML())
-      if (missing.length > 0) {
-        setLost(missing)
-        setDesigned(true)
-        setViewMode('preview')
-      }
-    }
-  }, [value, editor, designed])
+    if (!editor) return
+    if (value === lastEmitted.current) return // our own change
+    lastEmitted.current = value
+    editor.commands.setContent(value)
+    setCodeValue(value)
+    // Tags the rich editor cannot keep are never deleted: that article is edited directly on the page instead
+    const missing = lostTags(value, editor.getHTML())
+    setLost(missing)
+    setDesigned(missing.length > 0)
+    setDirectHtml(value)
+  }, [value, editor])
 
   // Handle switching between Visual and Code mode
   const handleToggleMode = (mode: ViewMode) => {
-    if (mode === 'visual' && designed) return
     if (mode === 'preview') {
       setViewMode('preview')
       return
     }
-    if (mode === 'visual' && viewMode === 'code') {
-      if (editor) {
-        const probe = editor.getHTML()
-        editor.commands.setContent(codeValue)
-        const missing = lostTags(codeValue, editor.getHTML())
-        if (missing.length > 0 && !window.confirm('The Visual editor will remove these tags: ' + missing.join(', ') + '. Switch to Visual mode anyway? (Cancel = stay in HTML mode)\n\nVisual editor in tags ko hata dega. Phir bhi Visual mode mein jayen? (Cancel = HTML mode mein rahein)')) {
-          editor.commands.setContent(probe)
-          return
+    if (mode === 'visual') {
+      if (viewMode === 'code' || viewMode === 'preview') {
+        const probe = editor ? editor : null
+        if (probe) {
+          probe.commands.setContent(codeValue)
+          const missing = lostTags(codeValue, probe.getHTML())
+          setLost(missing)
+          setDesigned(missing.length > 0)
         }
-        editor.commands.setContent(codeValue)
-        onChange(codeValue)
+        setDirectHtml(codeValue)
       }
     } else if (mode === 'code' && viewMode === 'visual' && !designed) {
-      if (editor) {
-        setCodeValue(editor.getHTML())
-      }
+      if (editor) setCodeValue(editor.getHTML())
     }
     setViewMode(mode)
   }
 
   // Handle manual code editor change
   const handleCodeChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newHtml = e.target.value
-    setCodeValue(newHtml)
-    onChange(newHtml)
+    emit(e.target.value)
   }
 
   if (!editor) {
@@ -410,10 +486,7 @@ export function TiptapEditor({
           <button
             type="button"
             onClick={() => handleToggleMode('visual')}
-            disabled={designed}
-            title={designed ? 'The Visual editor cannot keep some tags of this article, so use the HTML editor. / Is article ke kuch tags Visual editor support nahi karta, isliye HTML editor use karein.' : undefined}
             className={cn(
-              designed && 'opacity-40 cursor-not-allowed',
               'flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
               viewMode === 'visual'
                 ? 'bg-background text-primary shadow-sm border border-border/80'
@@ -473,7 +546,7 @@ export function TiptapEditor({
       </div>
 
       {/* Main Toolbar (Visible in Visual Mode) */}
-      {viewMode === 'visual' && (
+      {viewMode === 'visual' && !designed && (
         <div className="flex flex-wrap items-center gap-1 border-b border-border bg-muted/30 p-2">
           {/* Headings Dropdown: Paragraph, H1, H2, H3, H4 */}
           <DropdownMenu>
@@ -1005,16 +1078,15 @@ export function TiptapEditor({
 
       {/* Editor Content Area: Either Visual or Raw Code */}
       <div className={cn('relative flex-1', isFullscreen && 'overflow-y-auto')}>
-        {designed && (
-          <div className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/30">
-            <strong>Protected article:</strong> this article contains tags ({lost.join(', ')}) that the Visual editor
-            cannot keep and would delete. View it in <strong>Live Preview</strong> and change text or numbers in the
-            <strong> Code / HTML Editor</strong>. The layout stays safe.
+        {designed && viewMode === 'visual' && (
+          <div className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-900">
+            <strong>Custom design:</strong> this article is edited directly on the page, so its layout, styles and
+            special blocks stay exactly as they are. Click on any text and type. Use the Code / HTML Editor for
+            anything else.
             <br />
             <em>
-              Is article mein ye tags hain ({lost.join(', ')}) jo Visual editor support nahi karta, wo inhe mita deta.
-              Is liye <strong>Live Preview</strong> mein dekhein aur <strong>Code / HTML Editor</strong> mein text ya
-              numbers badlein. Layout bilkul safe rahega.
+              Is article ka design khaas hai, isliye ise seedha page par edit karein. Kisi bhi text par click karke
+              likhein, design bilkul safe rahega.
             </em>
           </div>
         )}
@@ -1025,6 +1097,8 @@ export function TiptapEditor({
             srcDoc={`<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}</style></head><body>${codeValue}</body></html>`}
             className="block w-full h-[70vh] min-h-[420px] bg-white border-0"
           />
+        ) : viewMode === 'visual' && designed ? (
+          <DirectEditor html={directHtml} onHtml={emit} />
         ) : viewMode === 'visual' ? (
           <EditorContent editor={editor} className="min-h-[420px]" />
         ) : (
