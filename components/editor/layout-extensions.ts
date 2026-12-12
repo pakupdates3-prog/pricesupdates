@@ -211,6 +211,50 @@ export const StyleBlock = Node.create({
   },
 })
 
+/**
+ * Interactive / embedded elements the visual editor cannot edit (popups, forms, scripts, embeds...).
+ * They are kept byte-for-byte as a protected block, so the article stays fully editable around them.
+ */
+export const RAW_TAGS = [
+  'dialog', 'textarea', 'script', 'form', 'iframe', 'noscript', 'template', 'svg', 'canvas', 'video', 'audio',
+  'object', 'embed', 'select', 'input', 'fieldset', 'progress', 'meter', 'map', 'picture',
+]
+
+export const RawHtmlBlock = Node.create({
+  name: 'rawHtmlBlock',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: false,
+  addAttributes() {
+    return { html: { default: '' }, tag: { default: 'div' } }
+  },
+  parseHTML() {
+    return RAW_TAGS.map((tag) => ({
+      tag,
+      getAttrs: (el: HTMLElement | string) => (typeof el === 'string' ? false : { html: el.outerHTML, tag }),
+      priority: 70,
+    }))
+  },
+  renderHTML({ node }) {
+    // write the original element back exactly as it was
+    const holder = document.createElement('div')
+    holder.innerHTML = String(node.attrs.html)
+    const el = holder.firstElementChild
+    return (el ? el : document.createElement('div')) as unknown as any
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('div')
+      dom.setAttribute('contenteditable', 'false')
+      dom.style.cssText =
+        'margin:6px 0;padding:6px 10px;border:1px dashed #94a3b8;border-radius:8px;font:11px/1.4 system-ui,sans-serif;color:#64748b;background:#f8fafc'
+      dom.textContent = '🔒 Protected block <' + node.attrs.tag + '> is kept exactly as it is. Edit it from the Code / HTML Editor tab.'
+      return { dom }
+    }
+  },
+})
+
 const IGNORED = new Set(['span', 'meta', 'title', 'link', 'br', 'thead', 'tbody', 'tfoot', 'colgroup', 'col', 'html', 'head', 'body', 'style'])
 const ALIAS: Record<string, string> = { b: 'strong', i: 'em', strike: 's', del: 's' }
 

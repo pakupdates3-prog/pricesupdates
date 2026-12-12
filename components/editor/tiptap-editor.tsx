@@ -68,7 +68,7 @@ import {
   HelpCircle,
 } from 'lucide-react'
 import { EDITOR_TEMPLATES } from './editor-templates'
-import { LayoutAttributes, LayoutBlock, LayoutTextBlock, LayoutSpan, LayoutSummary, LayoutInline, StyleBlock, lostTags } from './layout-extensions'
+import { LayoutAttributes, LayoutBlock, LayoutTextBlock, LayoutSpan, LayoutSummary, LayoutInline, StyleBlock, RawHtmlBlock, lostTags } from './layout-extensions'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -126,6 +126,7 @@ export function TiptapEditor({
       LayoutSummary,
       LayoutInline,
       StyleBlock,
+      RawHtmlBlock,
       UnderlineExtension,
       SubscriptExtension,
       SuperscriptExtension,
