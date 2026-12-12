@@ -1,5 +1,5 @@
 /**
- * Pre-built Rich Content Templates for PriceIQ CMS Editor
+ * Pre-built Rich Content Templates for Pricesupdates CMS Editor
  * Tailored for Pakistani & International market price intelligence, product reviews, and specs.
  */
 

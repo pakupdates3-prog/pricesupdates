@@ -12,8 +12,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 
 export default function AdminLoginPage() {
   const router = useRouter()
-  const [email, setEmail] = React.useState('admin@example.com')
-  const [password, setPassword] = React.useState('Admin@123456')
+  const [email, setEmail] = React.useState('')
+  const [password, setPassword] = React.useState('')
   const [showPassword, setShowPassword] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -55,7 +55,7 @@ export default function AdminLoginPage() {
             <Sparkles className="h-7 w-7 text-white" />
           </div>
           <div>
-            <CardTitle className="text-2xl font-bold tracking-tight text-white">PriceIQ Admin</CardTitle>
+            <CardTitle className="text-2xl font-bold tracking-tight text-white">Pricesupdates Admin</CardTitle>
             <CardDescription className="text-slate-400 text-xs mt-1">
               Global Price Intelligence & Publishing CMS
             </CardDescription>
@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
                   id="email"
                   type="email"
                   required
-                  placeholder="admin@example.com"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-9 bg-slate-950 border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-blue-500 focus:ring-blue-500"

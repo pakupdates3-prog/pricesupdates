@@ -10,7 +10,7 @@ import { ChevronRight } from 'lucide-react'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Worldwide Mobile Phone & Product Prices by Country Directory | PriceIQ',
+  title: 'Worldwide Mobile Phone & Product Prices by Country Directory | Pricesupdates',
   description:
     'Browse verified smartphone prices, retail market rates, official taxes (PTA/VAT), and technical specifications across 50+ countries including Pakistan, Indonesia, Ghana, UAE, Saudi Arabia, USA, India, and more.',
   alternates: { canonical: '/countries' },

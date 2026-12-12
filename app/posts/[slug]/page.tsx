@@ -81,7 +81,7 @@ export async function generateMetadata({ params, searchParams }: PostPageProps):
     },
   })
 
-  if (!post) return { title: 'Post Not Found | PriceIQ' }
+  if (!post) return { title: 'Post Not Found | Pricesupdates' }
 
   const primaryCategorySlug = post.categories[0]?.category?.slug
   const category = detectProductCategory(post.title, primaryCategorySlug)

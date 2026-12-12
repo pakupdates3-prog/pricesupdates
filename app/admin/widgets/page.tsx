@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
 
 const WIDGET_AREAS = [
   { slug: 'main-sidebar', name: 'Main Sidebar', location: 'SIDEBAR', widgets: ['Newsletter Widget', 'Recent Price Updates', 'Sidebar Ad'] },
-  { slug: 'footer-1', name: 'Footer Column 1', location: 'FOOTER_1', widgets: ['About PriceIQ Info'] },
+  { slug: 'footer-1', name: 'Footer Column 1', location: 'FOOTER_1', widgets: ['About Pricesupdates Info'] },
   { slug: 'footer-2', name: 'Footer Column 2', location: 'FOOTER_2', widgets: ['Top Categories List'] },
   { slug: 'footer-3', name: 'Footer Column 3', location: 'FOOTER_3', widgets: ['Price Drop Alerts Subscription Box'] },
   { slug: 'before-content', name: 'Before Post Content', location: 'BEFORE_CONTENT', widgets: ['In-Article Leaderboard Ad'] },

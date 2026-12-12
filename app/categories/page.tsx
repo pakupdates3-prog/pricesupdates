@@ -15,7 +15,7 @@ import { ChevronRight } from 'lucide-react'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'All Categories & Sub-Categories Directory | PriceIQ',
+  title: 'All Categories & Sub-Categories Directory | Pricesupdates',
   description:
     'Browse our comprehensive price intelligence index across 13 core sectors and 238+ sub-categories including Mobiles, Laptops, Cars, Solar Power, Batteries, Restaurants, Hotels, Hostels, and more.',
   alternates: { canonical: '/categories' },

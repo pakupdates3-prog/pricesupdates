@@ -410,7 +410,7 @@ export function buildTemplateReplacements(
     primary_source_accessed_date: currentDay,
     secondary_source_accessed_date: currentDay,
     evidence_status: 'Manufacturer specification & verified dealer listings',
-    editor_or_publisher_name: 'PriceIQ Editorial & Market Intelligence Desk',
+    editor_or_publisher_name: 'Pricesupdates Editorial & Market Intelligence Desk',
     data_scope_and_important_limitations:
       'All technical specifications and retail figures are compiled from verified manufacturer sheets and authorized local distributor price lists. Local retail rates may vary depending on import duties, dealer margins, and currency exchange fluctuations.',
     comparison_scope_sources_dates_and_like_for_like_basis:
@@ -418,9 +418,9 @@ export function buildTemplateReplacements(
       currentDate +
       '.',
     primary_source_title: `${topic} Official Documentation & Verified Specifications`,
-    primary_source_url: 'https://priceiq.org/sources/' + encodeURIComponent(topic.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+    primary_source_url: 'https://pricesupdates.com/sources/' + encodeURIComponent(topic.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
     secondary_source_title: 'National Market Survey & Authorized Dealer Listings',
-    secondary_source_url: 'https://priceiq.org/market-data/' + encodeURIComponent(topic.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+    secondary_source_url: 'https://pricesupdates.com/market-data/' + encodeURIComponent(topic.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
     research_method_and_evidence_notes:
       'Independent price auditing conducted across primary authorized retail hubs, verified vendor invoices, and official manufacturer specification datasheets.',
     category_specific_notice:
@@ -1333,7 +1333,7 @@ export function buildTemplateReplacements(
   replacements['overview_content'] = replacements['overview_content'] || replacements['category_specific_overview'] || `${topic} provides comprehensive market intelligence and audited technical specifications.`;
   replacements['price_scope'] = replacements['price_scope'] || replacements['headline_scope_variant_dates_or_estimate_basis'] || 'Official Landed Retail Rate';
   replacements['last_updated'] = replacements['last_updated'] || currentDate;
-  replacements['publisher_name'] = replacements['publisher_name'] || 'PriceIQ Intelligence Desk';
+  replacements['publisher_name'] = replacements['publisher_name'] || 'Pricesupdates Intelligence Desk';
   replacements['variant_or_profile_descriptor'] = replacements['variant_or_profile_descriptor'] || 'Audited Standard Configuration';
   replacements['information_notice'] = replacements['information_notice'] || replacements['category_specific_notice'] || 'Market figures are compiled through verified distributor surveys and official pricing matrices.';
 

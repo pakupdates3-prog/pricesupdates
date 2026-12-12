@@ -2,8 +2,9 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Search, Globe, Palette, Menu, X } from 'lucide-react'
+import { Search, Globe, Palette, Menu, X, ChevronDown } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,10 +25,28 @@ const THEMES = [
   { key: 'premium-dark', name: 'Premium Dark' },
 ]
 
+const NAV_LINKS = [
+  { href: '/categories', label: 'Categories' },
+  { href: '/categories/mobile-phones', label: 'Mobiles' },
+  { href: '/categories/laptops', label: 'Laptops' },
+  { href: '/restaurants', label: 'Restaurants' },
+  { href: '/hotels', label: 'Hotels' },
+  { href: '/categories/solar-power', label: 'Solar' },
+  { href: '/compare', label: 'Compare' },
+]
+
+const TOOL_LINKS = [
+  { href: '/tools/youtube-transcript', label: 'YouTube Transcript Generator', desc: 'Get the text of any YouTube video' },
+  { href: '/tools/facebook-transcript', label: 'Facebook Transcript Generator', desc: 'Get the text of any Facebook video' },
+]
+
 import { COUNTRIES_LIST, MARKETS, getMarketConfig } from '@/lib/localization/country-context'
 
 export function FrontendHeader() {
   const { theme, setTheme } = useTheme()
+  const pathname = usePathname() || '/'
+  const isActive = (href: string) =>
+    href === '/categories' ? pathname === href : pathname === href || pathname.startsWith(href + '/')
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState('')
@@ -149,33 +168,63 @@ export function FrontendHeader() {
         </Link>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center space-x-5 text-sm font-medium">
-          <Link href="/categories" className="text-foreground hover:text-primary transition font-semibold">
-            All Categories
-          </Link>
-          <Link href="/categories/mobile-phones" className="text-muted-foreground hover:text-foreground transition">
-            Mobiles
-          </Link>
-          <Link href="/categories/laptops" className="text-muted-foreground hover:text-foreground transition">
-            Laptops
-          </Link>
-          <Link href="/restaurants" className="text-muted-foreground hover:text-foreground transition">
-            Restaurants
-          </Link>
-          <Link href="/hotels" className="text-muted-foreground hover:text-foreground transition">
-            Hotels
-          </Link>
-          <Link href="/categories/solar-power" className="text-muted-foreground hover:text-foreground transition">
-            Solar
-          </Link>
-          <Link href="/compare" className="text-blue-600 dark:text-blue-400 font-bold hover:underline transition flex items-center gap-1">
-            <span>⇄ Compare</span>
-          </Link>
-          <Link href="/tools" className="text-purple-600 dark:text-purple-400 font-bold hover:underline transition flex items-center gap-1">
-            <span>⚡ Tools</span>
-          </Link>
+        <nav className="hidden xl:flex items-center gap-1 text-sm" aria-label="Main">
+          {NAV_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={isActive(l.href) ? 'page' : undefined}
+              className={`rounded-md px-3 py-2 font-medium transition-colors ${
+                isActive(l.href)
+                  ? 'bg-muted text-foreground'
+                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+              }`}
+            >
+              {l.label}
+            </Link>
+          ))}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className={`inline-flex items-center gap-1 rounded-md px-3 py-2 font-medium transition-colors outline-none ${
+                  isActive('/tools')
+                    ? 'bg-muted text-foreground'
+                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                }`}
+              >
+                Tools
+                <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-72 p-1.5">
+              {TOOL_LINKS.map((t) => (
+                <DropdownMenuItem key={t.href} asChild className="cursor-pointer rounded-md px-3 py-2">
+                  <Link href={t.href} className="flex w-full flex-col !items-start gap-0.5 text-left">
+                    <span className="text-sm font-medium text-foreground">{t.label}</span>
+                    <span className="text-xs text-muted-foreground">{t.desc}</span>
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2">
+                <Link href="/tools" className="text-sm font-medium text-primary">
+                  View all tools →
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           {showBlogInMenu && (
-            <Link href="/blog" className="text-muted-foreground hover:text-foreground transition font-semibold text-primary">
+            <Link
+              href="/blog"
+              aria-current={isActive('/blog') ? 'page' : undefined}
+              className={`rounded-md px-3 py-2 font-medium transition-colors ${
+                isActive('/blog')
+                  ? 'bg-muted text-foreground'
+                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+              }`}
+            >
               Blog
             </Link>
           )}
@@ -272,7 +321,7 @@ export function FrontendHeader() {
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-1.5 text-muted-foreground hover:text-foreground"
+            className="xl:hidden p-1.5 text-muted-foreground hover:text-foreground"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -281,115 +330,52 @@ export function FrontendHeader() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-border bg-background px-4 py-4 space-y-3">
-          <nav className="flex flex-col space-y-2 text-sm">
-            <Link
-              href="/categories"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 font-bold text-foreground hover:text-primary"
-            >
-              All Categories
-            </Link>
-            <Link
-              href="/categories/mobile-phones"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Mobile Phones
-            </Link>
-            <Link
-              href="/categories/laptops"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Laptops
-            </Link>
-            <Link
-              href="/restaurants"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Restaurants & Dining
-            </Link>
-            <Link
-              href="/hotels"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Hotels & Stays
-            </Link>
-            <Link
-              href="/hostels"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Hostels & Dorms
-            </Link>
-            <Link
-              href="/categories/solar-power"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Solar & Inverters
-            </Link>
-            <Link
-              href="/categories/appliances"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Appliances
-            </Link>
-            <Link
-              href="/categories/gaming"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-muted-foreground hover:text-foreground"
-            >
-              Gaming
-            </Link>
-            <Link
-              href="/compare"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-blue-600 dark:text-blue-400 font-bold hover:underline"
-            >
-              ⇄ Compare Products
-            </Link>
+        <div className="xl:hidden border-b border-border bg-background px-4 py-3">
+          <nav className="flex flex-col text-sm" aria-label="Mobile">
+            {[...NAV_LINKS, ...(showBlogInMenu ? [{ href: '/blog', label: 'Blog' }] : [])].map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-current={isActive(l.href) ? 'page' : undefined}
+                className={`rounded-md px-3 py-2.5 font-medium ${
+                  isActive(l.href) ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                }`}
+              >
+                {l.label}
+              </Link>
+            ))}
+
+            <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+              Tools
+            </p>
+            {TOOL_LINKS.map((t) => (
+              <Link
+                key={t.href}
+                href={t.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-md px-3 py-2.5 text-muted-foreground hover:bg-muted/60 hover:text-foreground font-medium"
+              >
+                {t.label}
+              </Link>
+            ))}
             <Link
               href="/tools"
               onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-purple-600 dark:text-purple-400 font-bold hover:underline"
+              className="rounded-md px-3 py-2.5 font-medium text-primary"
             >
-              ⚡ Video Transcription Tools
+              View all tools →
             </Link>
-            <Link
-              href="/tools/youtube-transcript"
-              onClick={() => setMobileMenuOpen(false)}
-              className="pl-3 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              • YouTube Transcript Generator
-            </Link>
-            <Link
-              href="/tools/facebook-transcript"
-              onClick={() => setMobileMenuOpen(false)}
-              className="pl-3 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              • Facebook Transcript Generator
-            </Link>
-            {showBlogInMenu && (
+
+            <div className="mt-2 border-t border-border pt-2">
               <Link
-                href="/blog"
+                href="/admin"
                 onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 text-primary font-semibold hover:text-primary/90"
+                className="block rounded-md px-3 py-2.5 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground"
               >
-                Blog & News
+                CMS Admin
               </Link>
-            )}
-            <Link
-              href="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-primary font-semibold"
-            >
-              CMS Admin Panel
-            </Link>
+            </div>
           </nav>
         </div>
       )}

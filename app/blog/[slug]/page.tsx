@@ -22,14 +22,14 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
     include: { seo: true, featuredImage: true },
   })
 
-  if (!post) return { title: 'Article Not Found | PriceIQ Blog' }
+  if (!post) return { title: 'Article Not Found | Pricesupdates Blog' }
 
   const seo = post.seo
   const title = seo?.seoTitle || post.title
   const description = seo?.metaDescription || post.excerpt || ''
 
   return {
-    title: `${title} | PriceIQ Blog`,
+    title: `${title} | Pricesupdates Blog`,
     description,
     keywords: [seo?.focusKeyword, ...((seo?.secondaryKeywords as string[] | null) || [])].filter(Boolean) as string[],
     robots: {
@@ -76,12 +76,12 @@ export default async function SingleBlogPage({ params, searchParams }: BlogPageP
     dateModified: post.updatedAt.toISOString(),
     author: {
       '@type': 'Person',
-      name: post.author?.name || 'PriceIQ Editorial Team',
+      name: post.author?.name || 'Pricesupdates Editorial Team',
     },
     publisher: {
       '@type': 'Organization',
-      name: 'PriceIQ Global Price Intelligence',
-      url: process.env.NEXT_PUBLIC_APP_URL || 'https://priceiq.org',
+      name: 'Pricesupdates Global Price Intelligence',
+      url: process.env.NEXT_PUBLIC_APP_URL || 'https://pricesupdates.com',
     },
     image: post.featuredImage?.url ? [post.featuredImage.url] : [],
   }
@@ -134,7 +134,7 @@ export default async function SingleBlogPage({ params, searchParams }: BlogPageP
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground border-y py-3">
             <div className="flex items-center space-x-1.5">
               <User className="h-3.5 w-3.5" />
-              <span>By {post.author?.name || 'PriceIQ Editorial'}</span>
+              <span>By {post.author?.name || 'Pricesupdates Editorial'}</span>
             </div>
             <div className="flex items-center space-x-1.5">
               <Calendar className="h-3.5 w-3.5" />

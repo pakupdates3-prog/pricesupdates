@@ -10,7 +10,7 @@ import { Calendar, Clock, ChevronRight, BookOpen, Sparkles } from 'lucide-react'
 import { estimateReadingTime, formatDate } from '@/lib/utils'
 
 export const metadata: Metadata = {
-  title: 'Blog & Market Updates | PriceIQ Global Price Intelligence',
+  title: 'Blog & Market Updates | Pricesupdates Global Price Intelligence',
   description: 'Stay updated with the latest smartphone price updates, global market analysis, price drop alerts, and comprehensive tech buying guides.',
   robots: {
     index: true,
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     canonical: '/blog',
   },
   openGraph: {
-    title: 'PriceIQ Blog & Tech Intelligence',
+    title: 'Pricesupdates Blog & Tech Intelligence',
     description: 'Latest price analyses, market movements, and tech guides from around the world.',
     type: 'website',
   },
@@ -61,7 +61,7 @@ export default async function BlogIndexPage() {
         <div className="mb-10 text-center max-w-3xl mx-auto space-y-3">
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold">
             <BookOpen className="h-3.5 w-3.5" />
-            <span>PriceIQ Editorial & Market Insights</span>
+            <span>Pricesupdates Editorial & Market Insights</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
             Latest Tech News & Price Trends
@@ -100,7 +100,7 @@ export default async function BlogIndexPage() {
                         />
                       ) : (
                         <div className="h-full w-full flex items-center justify-center text-muted-foreground/40 font-mono text-xs">
-                          PriceIQ Editorial
+                          Pricesupdates Editorial
                         </div>
                       )}
                       <div className="absolute top-3 left-3">

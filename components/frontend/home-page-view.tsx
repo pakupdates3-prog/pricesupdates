@@ -275,7 +275,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
                       </div>
 
                       <div className="border-t border-border px-6 py-3 bg-muted/20 flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">by {post.author?.name || 'PriceIQ Team'}</span>
+                        <span className="text-muted-foreground">by {post.author?.name || 'Pricesupdates Team'}</span>
                         <Link
                           href={postLink}
                           className="text-primary font-medium hover:underline inline-flex items-center"

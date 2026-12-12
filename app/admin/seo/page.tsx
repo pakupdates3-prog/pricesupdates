@@ -14,7 +14,7 @@ import { useToast } from '@/components/ui/use-toast'
 export default function AdminSeoSettingsPage() {
   const { toast } = useToast()
 
-  const [siteTitle, setSiteTitle] = React.useState('PriceIQ — Global Price Intelligence & Reviews')
+  const [siteTitle, setSiteTitle] = React.useState('Pricesupdates — Global Price Intelligence & Reviews')
   const [defaultMetaDesc, setDefaultMetaDesc] = React.useState(
     'Real-time verified market prices, product specifications, and comparison guides across Pakistan, India, UAE, US, UK, and European markets.'
   )

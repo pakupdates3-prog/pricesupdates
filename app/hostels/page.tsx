@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: 'Hostels, Student Accommodations & Backpacker Dorms Directory | PriceIQ',
+  title: 'Hostels, Student Accommodations & Backpacker Dorms Directory | Pricesupdates',
   description:
     'Find verified student hostels, backpacker dorm rates, monthly hostel packages, and budget shared accommodations across cities in Pakistan, UAE, Saudi Arabia, UK, USA, Turkey, and worldwide.',
   alternates: { canonical: '/hostels' },

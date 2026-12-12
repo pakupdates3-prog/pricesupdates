@@ -91,7 +91,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const isMobile = ['mobile-phones', 'mobiles', 'smartphones'].includes(params.slug)
   if (isMobile) {
     return {
-      title: `${market.labels.mobileTitle} - ${market.name} Price Index | PriceIQ`,
+      title: `${market.labels.mobileTitle} - ${market.name} Price Index | Pricesupdates`,
       description: `Explore verified mobile phone prices in ${market.name} across Samsung, Apple, Xiaomi, Vivo, Oppo. Local ${market.currency} rates and 22-country global price benchmarks.`,
       robots: { index: true, follow: true },
       alternates: { canonical: `/categories/${params.slug}` },
@@ -101,7 +101,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const category = await prisma.category.findUnique({ where: { slug: params.slug } })
   const name = category?.name || params.slug.replace(/-/g, ' ')
   return {
-    title: `${name} Prices & Rates in ${market.name} | PriceIQ`,
+    title: `${name} Prices & Rates in ${market.name} | Pricesupdates`,
     description: `Verified market rates, technical specifications, and buyer guides for ${name} in ${market.name}.`,
     robots: { index: true, follow: true },
     alternates: { canonical: `/categories/${params.slug}` },

@@ -679,7 +679,7 @@ export default function AdminTemplatesPage() {
                     <span className="p-1.5 rounded-lg text-white font-extrabold text-xs" style={{ backgroundColor: previewTheme.primaryColor }}>
                       PIQ
                     </span>
-                    <span>PriceIQ Editorial</span>
+                    <span>Pricesupdates Editorial</span>
                   </div>
                   <div className="flex items-center space-x-3 text-xs text-muted-foreground">
                     <span className="hidden sm:inline">Mobile Phones</span>

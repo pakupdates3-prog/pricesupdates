@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'All Price Guides & Market Reviews | PriceIQ',
+  title: 'All Price Guides & Market Reviews | Pricesupdates',
   description: 'Browse verified prices, official specifications, menu rates, and market comparisons across all categories.',
 }
 

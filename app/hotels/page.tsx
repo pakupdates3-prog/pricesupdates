@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: 'Hotels, Hostels & Resort Room Rates Directory | PriceIQ',
+  title: 'Hotels, Hostels & Resort Room Rates Directory | Pricesupdates',
   description:
     'Explore verified hotel room tariffs, hostel dormitory rates, luxury resort prices, and verified stay amenities across cities in Pakistan, UAE, Saudi Arabia, UK, USA, Turkey, and worldwide.',
   alternates: { canonical: '/hotels' },

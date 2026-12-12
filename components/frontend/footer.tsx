@@ -60,7 +60,7 @@ export function FrontendFooter() {
   return (
     <footer className="border-t border-border bg-muted/20 text-muted-foreground text-xs">
       <div className="container mx-auto max-w-7xl px-4 sm:px-6 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Brand info */}
           <div className="space-y-3">
             <Link href="/" className="flex items-center space-x-2">
@@ -115,23 +115,45 @@ export function FrontendFooter() {
             </ul>
           </div>
 
-          {/* Important Links */}
+          {/* Tools */}
           <div className="space-y-2">
-            <h4 className="font-semibold text-foreground text-xs uppercase tracking-wider">Legal & Tools</h4>
+            <h4 className="font-semibold text-foreground text-xs uppercase tracking-wider">Tools</h4>
             <ul className="space-y-1.5">
               <li>
-                <Link href="/tools/youtube-transcript" className="text-primary font-semibold hover:underline transition">
-                  ⚡ YouTube Transcript Generator
+                <Link href="/tools/youtube-transcript" className="hover:text-foreground transition">
+                  YouTube Transcript Generator
                 </Link>
               </li>
               <li>
-                <Link href="/tools/facebook-transcript" className="text-primary font-semibold hover:underline transition">
-                  ⚡ Facebook Transcript Generator
+                <Link href="/tools/facebook-transcript" className="hover:text-foreground transition">
+                  Facebook Transcript Generator
                 </Link>
               </li>
+              <li>
+                <Link href="/compare" className="hover:text-foreground transition">
+                  Compare Products
+                </Link>
+              </li>
+              <li className="pt-1">
+                <Link href="/tools" className="text-primary font-bold hover:underline transition">
+                  View All Tools →
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Company & Legal */}
+          <div className="space-y-2">
+            <h4 className="font-semibold text-foreground text-xs uppercase tracking-wider">Company & Legal</h4>
+            <ul className="space-y-1.5">
               <li>
                 <Link href="/about-us" className="hover:text-foreground transition">
-                  About PriceIQ
+                  About Pricesupdates
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-foreground transition">
+                  Contact Editorial Team
                 </Link>
               </li>
               <li>
@@ -142,11 +164,6 @@ export function FrontendFooter() {
               <li>
                 <Link href="/disclaimer" className="hover:text-foreground transition">
                   Price Disclaimer
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-foreground transition">
-                  Contact Editorial Team
                 </Link>
               </li>
             </ul>
@@ -312,7 +329,7 @@ export function FrontendFooter() {
             we recommend checking with nearby or authorized sellers before making a purchase.
           </p>
           <p className="shrink-0 font-medium">
-            © {new Date().getFullYear()} PriceIQ CMS. All rights reserved.
+            © {new Date().getFullYear()} Pricesupdates. All rights reserved.
           </p>
         </div>
       </div>

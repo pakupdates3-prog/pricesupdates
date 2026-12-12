@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: 'Restaurants, Buffets & Dining Deals Directory | PriceIQ',
+  title: 'Restaurants, Buffets & Dining Deals Directory | Pricesupdates',
   description:
     'Explore verified restaurant menus, breakfast, lunch, and dinner buffet rates, food deals, and branch pricing across cities in Pakistan, UAE, Saudi Arabia, UK, USA, and worldwide.',
   alternates: { canonical: '/restaurants' },

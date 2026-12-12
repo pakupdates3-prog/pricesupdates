@@ -498,20 +498,20 @@ ${nlpClusterHtml}
       const postSlug = createSlug(scrapedTitle)
       const postStatus = status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'
       
-      let seoTitle = `${scrapedTitle} Price & Full Specifications | PriceIQ`
+      let seoTitle = `${scrapedTitle} Price & Full Specifications | Pricesupdates`
       let excerpt = `${scrapedTitle} official price, release details, and complete specifications with 22-country benchmark analysis.`
 
       if (category === 'celebrities') {
-        seoTitle = `${scrapedTitle} Net Worth, Salary & Wealth Intelligence 2026 | PriceIQ`
+        seoTitle = `${scrapedTitle} Net Worth, Salary & Wealth Intelligence 2026 | Pricesupdates`
         excerpt = `${scrapedTitle} verified net worth, salary, annual income, luxury assets, and global 22-currency wealth comparison.`
       } else if (category === 'names') {
-        seoTitle = `${scrapedTitle} Name Meaning in Urdu & English, Lucky Number & Origin | PriceIQ`
+        seoTitle = `${scrapedTitle} Name Meaning in Urdu & English, Lucky Number & Origin | Pricesupdates`
         excerpt = `${scrapedTitle} name meaning in Urdu and English, origin, lucky number, lucky stone, religion, and numerology details.`
       } else if (category === 'hotels') {
-        seoTitle = `${scrapedTitle} Room Rates, Star Rating & Booking Details | PriceIQ`
+        seoTitle = `${scrapedTitle} Room Rates, Star Rating & Booking Details | Pricesupdates`
         excerpt = `${scrapedTitle} room tariff per night, star rating, verified amenities, dining, and worldwide currency rates.`
       } else if (category === 'restaurants') {
-        seoTitle = `${scrapedTitle} Menu Prices, Buffet Rates & Dining Deals | PriceIQ`
+        seoTitle = `${scrapedTitle} Menu Prices, Buffet Rates & Dining Deals | Pricesupdates`
         excerpt = `${scrapedTitle} menu prices, buffet rates (Lunch/Dinner/Hi-Tea), average cost for two, and food specialities.`
       }
 
