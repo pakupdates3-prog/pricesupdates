@@ -34,6 +34,23 @@ function deduplicateString(val: string): string {
  * E.g. "Infinix Hot 30 Play NFC Price in Pakistan & Specs" -> "Infinix Hot 30 Play NFC"
  * E.g. "MacBook Pro M3 Max Price in Pakistan Specs Review" -> "MacBook Pro M3 Max"
  */
+const BRAND_ALIASES: Record<string, string> = {
+  iphone: 'Apple', ipad: 'Apple', macbook: 'Apple', imac: 'Apple', airpods: 'Apple', galaxy: 'Samsung',
+  redmi: 'Xiaomi', poco: 'Xiaomi', mi: 'Xiaomi', pixel: 'Google', rog: 'Asus', zenbook: 'Asus', vivobook: 'Asus',
+  legion: 'Lenovo', thinkpad: 'Lenovo', ideapad: 'Lenovo', pavilion: 'HP', omen: 'HP', xps: 'Dell', inspiron: 'Dell',
+  alienware: 'Dell', predator: 'Acer', nitro: 'Acer', aspire: 'Acer', hot: 'Infinix', note: 'Infinix', spark: 'Tecno',
+  camon: 'Tecno', pova: 'Tecno', nord: 'OnePlus', reno: 'Oppo', find: 'Oppo', magic: 'Honor', nova: 'Huawei',
+}
+
+/** First word of a product title is almost always the brand; a few model-lines are mapped to their brand. */
+function detectBrandName(title: string): string {
+  const first = (title || '').trim().split(/\s+/)[0]?.replace(/[^A-Za-z0-9+]/g, '') || ''
+  if (first.length < 2) return ''
+  const mapped = BRAND_ALIASES[first.toLowerCase()]
+  if (mapped) return mapped
+  return first.charAt(0).toUpperCase() + first.slice(1)
+}
+
 function cleanModelNameOnly(rawTitle: string): string {
   if (!rawTitle) return ''
   let clean = rawTitle
@@ -492,6 +509,26 @@ ${nlpClusterHtml}
             })
             categoryIdsToConnect.push(cityCat.id)
           }
+        }
+      }
+
+      // Brand sub-category for products (Mobile Phones > Apple), so every draft is filed properly
+      if (!['restaurants', 'hotels', 'celebrities', 'names'].includes(category)) {
+        const brandName = detectBrandName(scrapedTitle)
+        if (brandName) {
+          const brandSlug = `${catMeta.slug}-${createSlug(brandName)}`
+          const brandCat = await prisma.category.upsert({
+            where: { slug: brandSlug },
+            update: {},
+            create: {
+              name: brandName,
+              slug: brandSlug,
+              description: `${brandName} ${catMeta.name}`,
+              parentId: dbCategory.id,
+              isActive: true,
+            },
+          })
+          categoryIdsToConnect.push(brandCat.id)
         }
       }
 

@@ -69,6 +69,14 @@ export default function SpecsImporterPage() {
   const [bulkProgress, setBulkProgress] = React.useState(0)
   const [bulkCurrentIndex, setBulkCurrentIndex] = React.useState(0)
   const [bulkLogs, setBulkLogs] = React.useState<string[]>([])
+  const [batchSize, setBatchSize] = React.useState(100)
+  const [batchPaused, setBatchPaused] = React.useState(false)
+  const batchResolver = React.useRef<((go: boolean) => void) | null>(null)
+  const waitForNextBatch = () =>
+    new Promise<boolean>((resolve) => {
+      batchResolver.current = resolve
+      setBatchPaused(true)
+    })
 
   // Automatically fetch exact deep category catalog sources whenever bulkCategory changes
   React.useEffect(() => {
@@ -313,7 +321,10 @@ export default function SpecsImporterPage() {
 
   // Handler: Run Bulk Import
   const handleRunBulkImport = async () => {
-    const selectedList = devices.filter((d) => selectedUrls.has(d.url))
+    // already imported / already existing models are skipped, so restarting simply continues where it stopped
+    const selectedList = devices.filter(
+      (d) => selectedUrls.has(d.url) && d.status !== 'SUCCESS' && d.status !== 'DUPLICATE'
+    )
     if (selectedList.length === 0) {
       toast({
         title: 'No Devices Selected',
@@ -328,7 +339,20 @@ export default function SpecsImporterPage() {
     setBulkCurrentIndex(0)
     setBulkLogs([`Starting bulk import for ${selectedList.length} device models into Draft...`])
 
+    let stoppedByUser = false
     for (let i = 0; i < selectedList.length; i++) {
+      if (batchSize > 0 && i > 0 && i % batchSize === 0) {
+        setBulkLogs((prev) => [
+          `⏸ Batch of ${batchSize} finished (${i}/${selectedList.length}). Check the drafts, then continue with the next batch.`,
+          ...prev.slice(0, 40),
+        ])
+        const go = await waitForNextBatch()
+        setBatchPaused(false)
+        if (!go) {
+          stoppedByUser = true
+          break
+        }
+      }
       const dev = selectedList[i]
       setBulkCurrentIndex(i + 1)
       setBulkProgress(Math.round(((i + 1) / selectedList.length) * 100))
@@ -343,6 +367,7 @@ export default function SpecsImporterPage() {
         ...prev.slice(0, 40),
       ])
 
+      await new Promise((r) => setTimeout(r, 400))
       try {
         const res = await fetch('/api/specs/fetch-single', {
           method: 'POST',
@@ -392,6 +417,11 @@ export default function SpecsImporterPage() {
     }
 
     setBulkImporting(false)
+    setBatchPaused(false)
+    if (stoppedByUser) {
+      toast({ title: 'Bulk import stopped', description: 'Press Import again later: finished models are skipped automatically.', variant: 'warning' })
+      return
+    }
     toast({
       title: 'Bulk Import Completed',
       description: `Finished processing all ${selectedList.length} devices in Draft mode for your review.`,
@@ -1115,6 +1145,19 @@ export default function SpecsImporterPage() {
                       </Badge>
                     </div>
 
+                    <div className="flex items-center gap-2 text-xs">
+                      <Label htmlFor="batchSize" className="whitespace-nowrap">Batch size</Label>
+                      <Input
+                        id="batchSize"
+                        type="number"
+                        min={1}
+                        max={500}
+                        value={batchSize}
+                        onChange={(e) => setBatchSize(Math.max(1, Math.min(500, Number(e.target.value) || 100)))}
+                        disabled={bulkImporting}
+                        className="h-8 w-20"
+                      />
+                    </div>
                     <Button
                       onClick={handleRunBulkImport}
                       disabled={bulkImporting || selectedUrls.size === 0}
@@ -1134,6 +1177,19 @@ export default function SpecsImporterPage() {
                       )}
                     </Button>
                   </div>
+
+                  {batchPaused && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm space-y-3">
+                      <div>
+                        <strong>Batch finished. Importing is paused.</strong> Open Posts &gt; Drafts, check these {batchSize} drafts,
+                        then continue with the next batch.
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => batchResolver.current?.(true)}>Continue next {batchSize}</Button>
+                        <Button size="sm" variant="outline" onClick={() => batchResolver.current?.(false)}>Stop here</Button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Progress Bar */}
                   {bulkImporting && (
