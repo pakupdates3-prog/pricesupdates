@@ -5,22 +5,39 @@ import { Providers } from '@/components/providers'
 import { Toaster } from '@/components/ui/toaster'
 import { RecentlyViewedBar } from '@/components/frontend/recently-viewed'
 import prisma from '@/lib/db'
+import { VERIFICATION_ENGINES, CUSTOM_META_KEY, SEO_SETTING_KEYS, safeJson, type MetaTag } from '@/lib/seo-verification'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' })
 
 export async function generateMetadata(): Promise<Metadata> {
   let faviconUrl = '/logo-icon.svg'
+  const seo: Record<string, string> = {}
   try {
-    const fav = await prisma.setting.findUnique({ where: { key: 'site_favicon' } })
-    if (fav?.value) faviconUrl = fav.value
+    const rows = await prisma.setting.findMany({
+      where: { key: { in: ['site_favicon', ...SEO_SETTING_KEYS] } },
+    })
+    rows.forEach((r) => (seo[r.key] = r.value))
+    if (seo['site_favicon']) faviconUrl = seo['site_favicon']
   } catch {}
 
+  // Search-engine verification tags managed from Admin > SEO Settings
+  const verificationOther: Record<string, string> = {}
+  for (const e of VERIFICATION_ENGINES) {
+    if (seo[e.settingKey]) verificationOther[e.metaName] = seo[e.settingKey]
+  }
+  for (const t of safeJson<MetaTag[]>(seo[CUSTOM_META_KEY], [])) {
+    verificationOther[t.name] = t.content
+  }
+
+  const appName = 'Pricesupdates'
   return {
     title: {
-      default: process.env.NEXT_PUBLIC_APP_NAME ?? 'Price Intelligence CMS',
-      template: `%s | ${process.env.NEXT_PUBLIC_APP_NAME ?? 'Price Intelligence CMS'}`,
+      default: seo['seo_site_title'] || `${appName} — Global Price Intelligence`,
+      // Pages already end their own titles with "| Pricesupdates"; no second suffix here.
+      template: '%s',
     },
-    description: 'Global product price intelligence and publishing platform',
+    description: seo['seo_default_description'] || 'Global product price intelligence and publishing platform',
+    verification: { other: verificationOther },
     metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'),
     icons: {
       icon: faviconUrl,
@@ -35,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       locale: 'en_US',
       url: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
-      siteName: process.env.NEXT_PUBLIC_APP_NAME ?? 'Price Intelligence CMS',
+      siteName: appName,
     },
     twitter: {
       card: 'summary_large_image',

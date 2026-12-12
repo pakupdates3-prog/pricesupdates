@@ -20,8 +20,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   // 2. Otherwise check CMS static pages
-  const page = await prisma.page.findUnique({
-    where: { slug: params.slug },
+  const page = await prisma.page.findFirst({
+    where: { slug: params.slug, status: 'PUBLISHED' },
   })
   if (!page) {
     if (params.slug === 'about-us') {
@@ -54,8 +54,8 @@ export default async function DynamicStaticPage({ params }: PageProps) {
   }
 
   // 2. Check CMS Static Pages from DB
-  const page = await prisma.page.findUnique({
-    where: { slug: params.slug },
+  const page = await prisma.page.findFirst({
+    where: { slug: params.slug, status: 'PUBLISHED' },
   })
 
   // If page not found in DB, provide clean fallback for standard legal pages

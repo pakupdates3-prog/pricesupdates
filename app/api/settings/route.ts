@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
+import { requireAdmin } from '@/lib/require-admin'
+
+const SECRET_KEY_RE = /secret|password|token|api[_-]?key|private/i
 import prisma from '@/lib/db'
 
 export async function GET() {
@@ -7,6 +9,7 @@ export async function GET() {
     const settingsList = await prisma.setting.findMany()
     const settingsMap: Record<string, string> = {}
     settingsList.forEach((s) => {
+      if (SECRET_KEY_RE.test(s.key)) return // never expose secrets through the public endpoint
       settingsMap[s.key] = s.value
     })
 
@@ -31,6 +34,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAdmin()
+  if (!auth.ok) return auth.response
   try {
     const body = await req.json()
     const entries = Object.entries(body)

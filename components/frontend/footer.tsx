@@ -321,8 +321,31 @@ export function FrontendFooter() {
           </div>
         </div>
 
+        {/* Legal & trust links (pages managed in Admin > SEO Settings > Recommended Pages) */}
+        <nav
+          aria-label="Legal"
+          className="mt-8 pt-5 border-t border-border/60 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground"
+        >
+          {[
+            ['/terms-and-conditions', 'Terms & Conditions'],
+            ['/cookie-policy', 'Cookie Policy'],
+            ['/editorial-policy', 'Editorial Policy'],
+            ['/affiliate-disclosure', 'Affiliate Disclosure'],
+            ['/advertising-disclosure', 'Advertising'],
+            ['/gdpr-privacy-rights', 'EU/UK Privacy Rights'],
+            ['/us-privacy-rights', 'Do Not Sell or Share'],
+            ['/international-privacy-rights', 'Other Countries'],
+            ['/dmca-copyright', 'DMCA'],
+            ['/accessibility-statement', 'Accessibility'],
+          ].map(([href, label]) => (
+            <Link key={href} href={href} className="hover:text-foreground transition">
+              {label}
+            </Link>
+          ))}
+        </nav>
+
         {/* Mandatory Site-Wide Price Note & Copyright */}
-        <div className="mt-10 pt-6 border-t border-border/60 flex flex-col md:flex-row items-center justify-between text-[11px] text-muted-foreground gap-4">
+        <div className="mt-5 pt-5 border-t border-border/60 flex flex-col md:flex-row items-center justify-between text-[11px] text-muted-foreground gap-4">
           <p className="max-w-2xl text-left leading-relaxed">
             <strong>Price Note:</strong> Prices may go up or down over time due to market conditions,
             availability, seller pricing, taxes, and other factors. For the most accurate current price,

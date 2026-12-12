@@ -6,6 +6,24 @@ const nextConfig = {
       { protocol: 'http', hostname: 'localhost' },
     ],
   },
+  // Search-engine verification files (google123.html, BingSiteAuth.xml, ...) are managed
+  // from Admin > SEO Settings and served by /api/verification-file/[name].
+  async rewrites() {
+    const patterns = [
+      'google[a-zA-Z0-9]+\\.html',
+      'BingSiteAuth\\.xml',
+      'yandex_[a-zA-Z0-9]+\\.html',
+      'baidu_verify_[a-zA-Z0-9]+\\.html',
+      'naver[a-zA-Z0-9]+\\.html',
+      'pinterest-[a-zA-Z0-9]+\\.html',
+    ]
+    return {
+      beforeFiles: patterns.map((p) => ({
+        source: `/:name(${p})`,
+        destination: '/api/verification-file/:name',
+      })),
+    }
+  },
   async headers() {
     return [
       {
