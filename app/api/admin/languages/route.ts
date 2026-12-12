@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/require-admin'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
@@ -40,6 +41,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { code, name, nativeName, isDefault, isActive } = body
@@ -89,6 +93,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { id, code, name, nativeName, isActive, isDefault } = body
@@ -128,6 +135,9 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')

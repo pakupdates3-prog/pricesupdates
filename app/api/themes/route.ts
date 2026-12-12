@@ -1,3 +1,4 @@
+import { requireAdmin } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
@@ -13,6 +14,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { slug } = body

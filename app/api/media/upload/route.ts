@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import fs from 'fs'
@@ -6,6 +7,9 @@ import axios from 'axios'
 import { optimizeAndConvertToWebp } from '@/lib/media/image-processor'
 
 export async function POST(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const urlObj = new URL(req.url)
     const isFavicon = urlObj.searchParams.get('isFavicon') === 'true'

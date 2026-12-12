@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
@@ -24,6 +25,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { action, id } = body

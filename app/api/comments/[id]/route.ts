@@ -1,3 +1,4 @@
+import { requireStaff } from "@/lib/require-admin"
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { containsLink } from '@/lib/utils'
@@ -8,7 +9,9 @@ export async function PUT(
 ) {
   try {
     const body = await req.json()
-    const { content, editToken, status, authorName, authorEmail, isAdmin } = body
+    const { content, editToken, status, authorName, authorEmail } = body
+    // Admin status comes from the signed-in session, never from the request body
+    const isAdmin = (await requireStaff()).ok
 
     const comment = await prisma.comment.findUnique({
       where: { id: params.id },
@@ -100,7 +103,8 @@ export async function DELETE(
   try {
     const { searchParams } = new URL(req.url)
     const editToken = searchParams.get('editToken')
-    const isAdmin = searchParams.get('isAdmin') === 'true'
+    // Admin status comes from the signed-in session, never from the query string
+    const isAdmin = (await requireStaff()).ok
 
     const comment = await prisma.comment.findUnique({
       where: { id: params.id },

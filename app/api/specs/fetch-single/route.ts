@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import axios from 'axios'
 import * as cheerio from 'cheerio'
@@ -116,6 +117,9 @@ function detectLocationHierarchy(title: string, specs: any, content: string): { 
 }
 
 export async function POST(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const {

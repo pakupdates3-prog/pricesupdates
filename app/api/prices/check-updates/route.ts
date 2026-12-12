@@ -1,8 +1,12 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { detectPriceAnomaly } from '@/lib/price/normalizer'
 
 export async function POST(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { category = 'Mobile Phones', country = 'Pakistan' } = body

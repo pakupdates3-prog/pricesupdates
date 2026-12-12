@@ -1,3 +1,4 @@
+import { requireStaff, requireAdmin } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { createSlug } from '@/lib/utils'
@@ -42,6 +43,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { name, slug, description, parentId, icon } = body
@@ -86,6 +90,9 @@ export async function POST(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { id, name, slug, description, parentId, icon, action, direction } = body
@@ -158,6 +165,9 @@ export async function PUT(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')

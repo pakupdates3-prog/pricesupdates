@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { createSlug } from '@/lib/utils'
@@ -31,6 +32,9 @@ export async function PUT(
   req: Request,
   { params }: { params: { id: string } }
 ) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const {
@@ -116,6 +120,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: { id: string } }
 ) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     await prisma.post.delete({ where: { id: params.id } })
     return NextResponse.json({ success: true })

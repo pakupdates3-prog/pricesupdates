@@ -1,3 +1,4 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import { getResearchProvider } from '@/lib/research/providers'
 import { fetchAndExtractPage } from '@/lib/research/extractor'
@@ -11,6 +12,9 @@ import { deduplicatePrices, detectConflicts } from '@/lib/price/normalizer'
 import { sanitizeSellerName } from '@/lib/ai/cleaner'
 
 export async function POST(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const {

@@ -1,6 +1,10 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 
 export async function POST(request: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await request.json()
     const { url } = body
