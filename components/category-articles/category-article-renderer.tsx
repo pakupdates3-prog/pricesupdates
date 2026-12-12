@@ -15,6 +15,21 @@ import { SolarArrayCalculator } from './calculators/solar-array-calculator'
 import { PumpDynamicHeadCalculator } from './calculators/pump-dynamic-head-calculator'
 import { CheckCircle, Info, Layers, Tag, BookOpen } from 'lucide-react'
 
+/** Renders text with the NLP words in bold (React nodes only, no raw HTML). */
+function BoldText({ text, bold }: { text: string; bold: string[] }) {
+  const terms = Array.from(new Set(bold.filter((b) => b.length > 1))).sort((a, b) => b.length - a.length)
+  if (terms.length === 0) return <>{text}</>
+  const esc = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\export function CategoryArticleRenderer({'))
+  const parts = text.split(new RegExp('(' + esc.join('|') + ')', 'g'))
+  return (
+    <>
+      {parts.map((part, i) =>
+        terms.includes(part) ? <strong key={i} className="font-semibold text-slate-900 dark:text-white">{part}</strong> : <React.Fragment key={i}>{part}</React.Fragment>
+      )}
+    </>
+  )
+}
+
 export function CategoryArticleRenderer({
   post,
   category,
@@ -94,6 +109,10 @@ export function CategoryArticleRenderer({
               ? 'Vehicle Specs'
               : 'Full Specs',
       })
+    }
+
+    if (data.editorialSections && data.editorialSections.length > 0) {
+      links.push({ id: 'editorial', label: 'In-Depth Guide' })
     }
 
     if (data.prosCons && (data.prosCons.pros.length > 0 || data.prosCons.cons.length > 0)) {
@@ -346,6 +365,34 @@ export function CategoryArticleRenderer({
                   </p>
                 </div>
               ))}
+            </div>
+          </section>
+        )}
+
+        {/* In-depth guide: short SEO sections, deliberately placed AFTER the specs and price tables */}
+        {data.editorialSections && data.editorialSections.length > 0 && (
+          <section id="editorial" className="article-section">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">
+              {data.editorialTitle || 'In-Depth Guide'}
+            </h2>
+            <div className="space-y-4">
+              {data.editorialSections.map((sec, idx) =>
+                sec.level === 'h2' ? (
+                  <div key={idx}>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">{sec.heading}</h3>
+                    <p className="text-sm sm:text-base leading-relaxed text-slate-700 dark:text-slate-300 m-0">
+                      <BoldText text={sec.text} bold={sec.bold} />
+                    </p>
+                  </div>
+                ) : (
+                  <div key={idx} className="pl-3 border-l-2 border-blue-200 dark:border-blue-900">
+                    <h4 className="text-base font-semibold text-slate-900 dark:text-white mb-1">{sec.heading}</h4>
+                    <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 m-0">
+                      <BoldText text={sec.text} bold={sec.bold} />
+                    </p>
+                  </div>
+                )
+              )}
             </div>
           </section>
         )}

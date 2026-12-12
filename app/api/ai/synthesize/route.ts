@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import {
   generateCatchyTitle,
   generateTopicalKeywordClusters,
-  synthesizeSubsectionContent,
+  synthesizeAllSections,
   DEFAULT_STRATEGY_PROMPTS,
   HeadingItem,
   HeadingWordsExtraction,
@@ -53,51 +53,41 @@ export async function POST(req: Request) {
     // 2. Build Structured Specifications from raw data matching the category
     const structuredSpecs = buildSpecsFromRaw(cleanTopic, rawSpecs, prices, currency, country, resolvedCat)
 
-    // 3. Synthesize In-Depth Editorial Content for Competitor Headings (H2, H3, H4)
-    // Map extracted words by heading ID or heading text
+    // 3. Short editorial sections (2-3 sentences each) for the competitors' headings.
+    //    Words come from each heading's own competitor text; written in ONE AI call.
     const wordsByHeading = new Map<string, string[]>()
     ;(extractedWords as HeadingWordsExtraction[]).forEach((hw: HeadingWordsExtraction) => {
       wordsByHeading.set(hw.headingId, hw.words)
       wordsByHeading.set(hw.headingText.toLowerCase().trim(), hw.words)
     })
 
-    const allUsedWords: string[] = []
-    const allUnusedWords: string[] = []
-    const competitorSections: Array<{ tag: 'h2' | 'h3' | 'h4'; heading: string; content: string }> = []
+    const verifiedFacts = Object.entries(rawSpecs as Record<string, string>)
+      .slice(0, 30)
+      .map(([k, v]) => k + ': ' + v)
+      .join('\n')
 
-    for (const heading of headingsTree) {
-      if (!heading.text || heading.text.trim().length < 3) continue
+    const written = await synthesizeAllSections(
+      cleanTopic,
+      resolvedCat,
+      (headingsTree as HeadingItem[])
+        .filter((h) => h.text && h.text.trim().length >= 3)
+        .map((h) => ({
+          heading: h,
+          words: wordsByHeading.get(h.id) || wordsByHeading.get(h.text.toLowerCase().trim()) || [],
+        })),
+      verifiedFacts,
+      apiKey,
+      prompts
+    )
+    const warnings: string[] = written.warning ? [written.warning] : []
 
-      const headingWords =
-        wordsByHeading.get(heading.id) ||
-        wordsByHeading.get(heading.text.toLowerCase().trim()) ||
-        []
+    const competitorSections = written.results.map((r) => ({
+      tag: r.tag,
+      heading: r.heading,
+      content: r.contentHtml,
+    }))
 
-      const subsection = await synthesizeSubsectionContent(
-        cleanTopic,
-        heading,
-        headingWords,
-        apiKey,
-        prompts,
-        resolvedCat
-      )
-
-      let tag: 'h2' | 'h3' | 'h4' = 'h2'
-      if (heading.level === 'H3') tag = 'h3'
-      else if (heading.level === 'H4') tag = 'h4'
-
-      competitorSections.push({
-        tag,
-        heading: heading.text,
-        content: subsection.contentHtml,
-      })
-
-      allUsedWords.push(...subsection.usedWords)
-      allUnusedWords.push(...subsection.unusedWords)
-    }
-
-    // Attach synthesized competitor sections directly into structuredSpecs
-    // so they are seamlessly positioned in the in-depth review section under the specs table
+    // They are placed AFTER the specs and price tables (see the article template)
     if (competitorSections.length > 0) {
       structuredSpecs.competitorSections = competitorSections
     }
@@ -195,12 +185,10 @@ export async function POST(req: Request) {
         structuredSpecs,
         globalPrices: structuredSpecs.globalPrices,
       },
-      qualityChecks: {
-        originalityScore: 98,
-        similarityScore: 3,
-        isAcceptable: true,
-        aiDetectabilityScore: 'Low / Undetectable',
-      },
+      warnings,
+      editorialSectionCount: competitorSections.length,
+      // no made-up "originality / AI-detect" scores: nothing here measures them
+      qualityChecks: null,
     })
   } catch (err: any) {
     console.error('[API /api/ai/synthesize] Error:', err)

@@ -321,6 +321,19 @@ export function adaptPostToCategoryData(
     }
   }
 
+  // 13. In-depth guide sections (written from competitor headings; shown after the specs)
+  const editorialSections: NonNullable<ParsedCategoryData['editorialSections']> = []
+  $('#editorial .ed-item').each((_, el) => {
+    const lvl = ($(el).attr('data-level') || 'h2') as 'h2' | 'h3' | 'h4'
+    const heading = $(el).children().first().text().trim()
+    const p = $(el).find('p').first()
+    const text = p.text().replace(/\s+/g, ' ').trim()
+    if (!heading || !text) return
+    const bold = p.find('strong').map((_i, b) => $(b).text().trim()).get().filter(Boolean)
+    editorialSections.push({ level: lvl === 'h3' || lvl === 'h4' ? lvl : 'h2', heading, text, bold })
+  })
+  const editorialTitle = $('#editorial > h2').first().text().trim() || undefined
+
   // Handle restaurant image resolution: prefer real uploaded photo over canvas banner
   let resolvedImageUrl = post.featuredImage?.url || undefined
   if (category === 'restaurants') {
@@ -350,6 +363,8 @@ export function adaptPostToCategoryData(
     celebrityFinancials,
     restaurantData,
     namesData,
+    editorialTitle,
+    editorialSections: editorialSections.length > 0 ? editorialSections : undefined,
     rawHtml: html,
   }
 }

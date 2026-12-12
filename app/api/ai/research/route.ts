@@ -2,14 +2,17 @@ import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import { getResearchProvider } from '@/lib/research/providers'
 import { fetchAndExtractPage } from '@/lib/research/extractor'
+import { isShopResult } from '@/lib/research/shop-filter'
 import {
   extractAndDeduplicateHeadings,
-  extractHeadingWords,
+  extractWordsForHeadings,
   DEFAULT_STRATEGY_PROMPTS,
   CompetitorSource,
 } from '@/lib/ai/strategy'
 import { deduplicatePrices, detectConflicts } from '@/lib/price/normalizer'
 import { sanitizeSellerName } from '@/lib/ai/cleaner'
+
+export const maxDuration = 120
 
 export async function POST(req: Request) {
   const __auth = await requireStaff()
@@ -31,46 +34,52 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Topic / Keyword is required.' }, { status: 400 })
     }
 
-    const cleanTopic = topic.trim()
+    const cleanTopic = String(topic).trim()
+    const wanted = Math.min(Math.max(Number(depth) || 10, 3), 20)
+    const warnings: string[] = []
 
-    // 1. Query search provider for top competitors
-    const provider = getResearchProvider()
-    const searchQuery = `${cleanTopic} price in ${country} specs review`
-    const searchResults = await provider.search(searchQuery, {
-      country,
-      maxResults: Math.min(Math.max(depth, 3), 10),
-    })
+    // 1. Google results for the topic itself (top 10 / top 20)
+    let provider
+    try {
+      provider = getResearchProvider()
+    } catch (e: any) {
+      return NextResponse.json({ error: e.message }, { status: 503 })
+    }
+    const found = await provider.search(cleanTopic, { country, maxResults: Math.min(wanted * 2, 40) })
+    if (found.length === 0) {
+      return NextResponse.json({ error: 'The search returned no results for this topic.' }, { status: 502 })
+    }
 
-    // 2. Fetch & extract full content from up to 10 competitors concurrently
-    const competitorSources: CompetitorSource[] = []
-    const allFoundPrices: any[] = []
+    // 2. Information sites first. Shops are not used as content sources; at most 3 are read
+    //    and ONLY for their specification table.
+    const seen = new Set<string>()
+    const unique = found.filter((r) => r.url && !seen.has(r.url) && seen.add(r.url))
+    const info = unique.filter((r) => !isShopResult(r.url, r.domain))
+    const shops = unique.filter((r) => isShopResult(r.url, r.domain))
+    const toRead = [...info.slice(0, wanted), ...shops.slice(0, 3)]
+    const skippedShops = shops.map((r) => r.domain)
 
+    // 3. Fetch pages (never invented: unreadable pages are reported as failed)
     const extractedResults = await Promise.all(
-      searchResults.map(async (res, idx) => {
-        const extracted = await fetchAndExtractPage(res.url, 8000, cleanTopic, category)
-        return { res, extracted, idx }
-      })
+      toRead.map(async (res, idx) => ({ res, idx, extracted: await fetchAndExtractPage(res.url, 12000) }))
     )
 
+    const competitorSources: CompetitorSource[] = []
+    const allFoundPrices: any[] = []
     for (const { res, extracted, idx } of extractedResults) {
+      if (extracted.status !== 'SUCCESS' || !extracted.content) continue
       competitorSources.push({
         id: `comp-${idx + 1}-${Date.now().toString(36)}`,
         url: res.url,
-        title: extracted.content?.title || res.title,
+        title: extracted.content.title || res.title,
         domain: extracted.domain || res.domain,
         tier: extracted.tier,
         status: extracted.status,
         httpStatus: extracted.httpStatus,
-        content: extracted.content || {
-          title: res.title,
-          text: res.snippet,
-          headings: [],
-          prices: [],
-          specifications: {},
-        },
+        siteType: extracted.siteType,
+        content: extracted.content as CompetitorSource['content'],
       })
-
-      if (extracted.content?.prices) {
+      if (extracted.siteType === 'INFO') {
         allFoundPrices.push(
           ...extracted.content.prices.map((p) => ({
             product: cleanTopic,
@@ -84,36 +93,37 @@ export async function POST(req: Request) {
       }
     }
 
-    // 3. Deduplicate prices & detect conflicts
+    const infoSources = competitorSources.filter((c) => c.siteType === 'INFO')
+    const failed = extractedResults.length - competitorSources.length
+    if (failed > 0) warnings.push(failed + ' page(s) could not be read (blocked or timed out) and were skipped.')
+    if (infoSources.length === 0) {
+      return NextResponse.json(
+        { error: 'No review/spec page could be read for this topic. Nothing was made up, so no article was generated.', warnings },
+        { status: 422 }
+      )
+    }
+    if (infoSources.length < Math.min(wanted, 5)) {
+      warnings.push('Only ' + infoSources.length + ' information pages were readable; the outline may be thin.')
+    }
+
+    // 4. Prices and specs
     const normalizedPrices = deduplicatePrices(allFoundPrices).map((p) => ({
       ...p,
       seller: sanitizeSellerName(p.seller || 'Authorized Retail'),
     }))
     const conflicts = detectConflicts(normalizedPrices)
 
-    // 4. Aggregate specifications extracted from competitors
     const aggregatedSpecs: Record<string, string> = {}
     competitorSources.forEach((c) => {
-      if (c.content?.specifications) {
-        Object.assign(aggregatedSpecs, c.content.specifications)
-      }
+      if (c.content?.specifications) Object.assign(aggregatedSpecs, c.content.specifications)
     })
 
-    // 5. Extract and deduplicate H2, H3, H4 headings across all competitors
-    // Competitor page titles/H1s are downgraded to H2 so that H1 is exclusively reserved for the main topic
-    const rawHeadingsTree = extractAndDeduplicateHeadings(competitorSources, cleanTopic)
-    const headingsTree = rawHeadingsTree.map((h) => ({
-      ...h,
-      level: h.level === 'H1' ? ('H2' as const) : h.level,
-    }))
+    // 5. Article outline from the competitors' headings (H2 with its own H3/H4s)
+    const headingsTree = extractAndDeduplicateHeadings(infoSources, cleanTopic)
 
-    // 6. Run Step 1 & Step 3: Words & Entities Extraction for top headings
-    const aggregatedText = competitorSources.map((s) => s.content.text).join('\n')
-    const extractedWordsList = await Promise.all(
-      headingsTree.slice(0, 15).map(async (heading) => {
-        return extractHeadingWords(cleanTopic, heading, aggregatedText, apiKey, prompts)
-      })
-    )
+    // 6. NLP words of each heading, from the text under that heading (one AI call)
+    const nlp = await extractWordsForHeadings(cleanTopic, headingsTree, apiKey, prompts)
+    if (nlp.warning) warnings.push(nlp.warning)
 
     return NextResponse.json({
       success: true,
@@ -121,12 +131,15 @@ export async function POST(req: Request) {
       country,
       currency,
       category,
+      provider: provider.name,
       competitors: competitorSources,
+      skippedShops,
       headingsTree,
-      extractedWords: extractedWordsList,
+      extractedWords: nlp.results,
       normalizedPrices,
       rawSpecs: aggregatedSpecs,
       conflicts,
+      warnings,
     })
   } catch (err: any) {
     console.error('[API /api/ai/research] Error:', err)

@@ -19,6 +19,52 @@ export interface ResearchProvider {
   search(query: string, options?: SearchOptions): Promise<SearchResult[]>
 }
 
+const COUNTRY_CODES: Record<string, string> = {
+  pakistan: 'pk', india: 'in', 'united states': 'us', usa: 'us', us: 'us', 'united kingdom': 'gb', uk: 'gb',
+  canada: 'ca', australia: 'au', uae: 'ae', 'united arab emirates': 'ae', 'saudi arabia': 'sa',
+  bangladesh: 'bd', germany: 'de', france: 'fr', turkey: 'tr', egypt: 'eg', nigeria: 'ng',
+  malaysia: 'my', indonesia: 'id', philippines: 'ph', 'south africa': 'za', qatar: 'qa', kuwait: 'kw',
+}
+
+/** Search APIs want a 2-letter code (pk), not a name (pakistan). */
+export function countryToCode(country?: string): string | undefined {
+  if (!country) return undefined
+  const c = country.trim().toLowerCase()
+  if (/^[a-z]{2}$/.test(c)) return c
+  return COUNTRY_CODES[c]
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
+}
+
+/** Google results through Serper.dev (cheap, free tier available). */
+export class SerperProvider implements ResearchProvider {
+  name = 'serper'
+
+  async search(query: string, options: SearchOptions = {}): Promise<SearchResult[]> {
+    const apiKey = process.env.SERPER_API_KEY
+    if (!apiKey) throw new Error('SERPER_API_KEY is not configured.')
+    const gl = countryToCode(options.country)
+    const res = await axios.post(
+      'https://google.serper.dev/search',
+      { q: query, num: Math.min(options.maxResults || 10, 40), ...(gl ? { gl } : {}), ...(options.language ? { hl: options.language } : {}) },
+      { headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' }, timeout: 20000 }
+    )
+    return (res.data?.organic || []).map((item: any, idx: number) => ({
+      title: item.title || '',
+      url: item.link || '',
+      snippet: item.snippet || '',
+      domain: hostOf(item.link || ''),
+      position: item.position || idx + 1,
+    }))
+  }
+}
+
 export class SerpApiProvider implements ResearchProvider {
   name = 'serpapi'
 
@@ -32,7 +78,8 @@ export class SerpApiProvider implements ResearchProvider {
       q: query,
       num: options.maxResults || 10,
     }
-    if (options.country) params.gl = options.country.toLowerCase()
+    const gl = countryToCode(options.country)
+    if (gl) params.gl = gl
     if (options.language) params.hl = options.language.toLowerCase()
 
     const res = await axios.get('https://serpapi.com/search.json', { params, timeout: 20000 })
@@ -66,8 +113,8 @@ export class BraveProvider implements ResearchProvider {
     const res = await axios.get('https://api.search.brave.com/res/v1/web/search', {
       params: {
         q: query,
-        count: options.maxResults || 10,
-        country: options.country?.toLowerCase(),
+        count: Math.min(options.maxResults || 10, 20),
+        country: countryToCode(options.country)?.toUpperCase(),
         search_lang: options.language?.toLowerCase(),
       },
       headers: {
@@ -211,25 +258,33 @@ export class StubProvider implements ResearchProvider {
   }
 }
 
+/**
+ * Picks the real search provider. The fake "stub" provider is used ONLY when
+ * RESEARCH_PROVIDER=stub is set on purpose; otherwise a missing key is an error
+ * (so fake competitor links can never end up in a published article).
+ */
 export function getResearchProvider(): ResearchProvider {
-  const providerType = (process.env.RESEARCH_PROVIDER || 'stub').toLowerCase()
+  const wanted = (process.env.RESEARCH_PROVIDER || 'auto').toLowerCase()
 
-  switch (providerType) {
-    case 'serpapi':
-      if (process.env.SERPAPI_KEY) return new SerpApiProvider()
-      console.warn('[ResearchProvider] SERPAPI_KEY missing. Falling back to stub.')
-      return new StubProvider()
+  if (wanted === 'stub') return new StubProvider()
+  if (wanted === 'jina') return new JinaProvider()
 
-    case 'brave':
-      if (process.env.BRAVE_API_KEY) return new BraveProvider()
-      console.warn('[ResearchProvider] BRAVE_API_KEY missing. Falling back to stub.')
-      return new StubProvider()
-
-    case 'jina':
-      return new JinaProvider()
-
-    case 'stub':
-    default:
-      return new StubProvider()
+  const has = {
+    serper: !!process.env.SERPER_API_KEY,
+    serpapi: !!process.env.SERPAPI_KEY,
+    brave: !!process.env.BRAVE_API_KEY,
   }
+
+  if (wanted === 'serper' && has.serper) return new SerperProvider()
+  if (wanted === 'serpapi' && has.serpapi) return new SerpApiProvider()
+  if (wanted === 'brave' && has.brave) return new BraveProvider()
+
+  // auto (or the wanted key is missing): use whichever real provider has a key
+  if (has.serper) return new SerperProvider()
+  if (has.serpapi) return new SerpApiProvider()
+  if (has.brave) return new BraveProvider()
+
+  throw new Error(
+    'Search provider is not configured. Add SERPER_API_KEY (or SERPAPI_KEY / BRAVE_API_KEY) in the server environment so competitor research can read real Google results.'
+  )
 }

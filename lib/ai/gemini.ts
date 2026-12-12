@@ -72,7 +72,7 @@ export class GeminiProvider {
 
   constructor() {
     const apiKey = process.env.GEMINI_API_KEY
-    this.modelName = process.env.GEMINI_MODEL || 'gemini-1.5-pro'
+    this.modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest'
 
     if (apiKey && apiKey.trim().length > 0 && apiKey !== 'your-gemini-api-key') {
       try {

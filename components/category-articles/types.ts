@@ -104,6 +104,10 @@ export interface ParsedCategoryData {
     cons: string[]
   }
 
+  // Short SEO sections (competitor headings, 2-3 sentences each), shown AFTER specs and prices
+  editorialTitle?: string
+  editorialSections?: Array<{ level: 'h2' | 'h3' | 'h4'; heading: string; text: string; bold: string[] }>
+
   // FAQs
   faqs?: Array<{
     question: string

@@ -10,6 +10,7 @@
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import { isShopHeading } from '@/lib/research/shop-filter'
 
 export interface CompetitorSource {
   id: string
@@ -19,10 +20,12 @@ export interface CompetitorSource {
   tier: 'TIER1' | 'TIER2' | 'TIER3'
   status: 'SUCCESS' | 'FAILED' | 'BLOCKED' | 'TIMEOUT'
   httpStatus?: number
+  siteType?: 'INFO' | 'SHOP'
   content: {
     title: string
     text: string
     headings: Array<{ level: number; text: string }>
+    sections?: Array<{ level: number; heading: string; body: string }>
     prices: Array<{ amount: number; currencyCode: string; rawString: string; confidence: number }>
     specifications: Record<string, string>
     metaDescription?: string
@@ -37,6 +40,11 @@ export interface HeadingItem {
   occurrences: number
   foundInDomains: string[]
   order: number
+  /** normalized key, and the key of the H2 this heading sat under on the competitor page */
+  key?: string
+  parentKey?: string
+  /** text found under this heading on competitor pages (used for per-heading NLP) */
+  bodies?: string[]
 }
 
 export interface HeadingWordsExtraction {
@@ -133,8 +141,11 @@ export function extractAndDeduplicateHeadings(
   const priceRegex = /^(?:Rs\.?|PKR|INR|USD|\$|€|£)?\s*[\d,]+(?:\.\d+)?\s*(?:PKR|USD|INR)?$/i
 
   for (const source of sources) {
-    const headings = source.content?.headings || []
-    for (const h of headings) {
+    const entries: Array<{ level: number; text: string; body: string }> = source.content?.sections?.length
+      ? source.content.sections.map((x) => ({ level: x.level, text: x.heading, body: x.body }))
+      : (source.content?.headings || []).map((x) => ({ level: x.level, text: x.text, body: '' }))
+    let lastH2Key = ''
+    for (const h of entries) {
       if (!h.text) continue
       const rawText = h.text.replace(/\s+/g, ' ').trim()
 
@@ -163,6 +174,8 @@ export function extractAndDeduplicateHeadings(
         continue
       }
 
+      if (isShopHeading(rawText)) continue
+
       const normalizedKey = normalizeHeadingText(rawText, topic)
       if (!normalizedKey || noiseTerms.has(normalizedKey)) continue
 
@@ -181,8 +194,11 @@ export function extractAndDeduplicateHeadings(
         continue
       }
 
+      if (levelStr === 'H2') lastH2Key = normalizedKey
+
       if (headingMap.has(normalizedKey)) {
         const existing = headingMap.get(normalizedKey)!
+        if (h.body) (existing.bodies ||= []).push(h.body.slice(0, 1200))
         existing.occurrences += 1
         if (!existing.foundInDomains.includes(source.domain)) {
           existing.foundInDomains.push(source.domain)
@@ -196,20 +212,49 @@ export function extractAndDeduplicateHeadings(
           occurrences: 1,
           foundInDomains: [source.domain],
           order: currentOrder++,
+          key: normalizedKey,
+          parentKey: levelStr === 'H2' ? undefined : lastH2Key || undefined,
+          bodies: h.body ? [h.body.slice(0, 1200)] : [],
         })
       }
     }
   }
 
-  // Convert to array and prioritize headings that occurred across multiple competitors
-  const items = Array.from(headingMap.values())
-  return items.sort((a, b) => {
-    // Multi-occurrence headings first
-    if (a.occurrences !== b.occurrences) {
-      return b.occurrences - a.occurrences
-    }
-    return a.order - b.order
-  })
+  return buildHeadingStructure(Array.from(headingMap.values()))
+}
+
+/**
+ * Turns the flat list of competitor headings into one article outline:
+ * the most common H2s (kept in natural reading order), each followed by its own H3/H4s.
+ */
+export function buildHeadingStructure(items: HeadingItem[], maxH2 = 10, maxChildren = 3): HeadingItem[] {
+  const byRank = (x: HeadingItem, y: HeadingItem) => y.occurrences - x.occurrences || x.order - y.order
+  const h2s = items.filter((i) => i.level === 'H2').sort(byRank)
+  const common = h2s.filter((i) => i.occurrences >= 2)
+  let chosen = (common.length >= 5 ? common : h2s).slice(0, maxH2)
+
+  // Few real H2s: promote the strongest orphan H3s so the article is not empty
+  if (chosen.length < 4) {
+    const orphans = items
+      .filter((i) => i.level !== 'H2' && !items.some((p) => p.level === 'H2' && p.key === i.parentKey))
+      .sort(byRank)
+      .slice(0, 4 - chosen.length)
+      .map((i) => ({ ...i, level: 'H2' as const }))
+    chosen = [...chosen, ...orphans]
+  }
+
+  chosen.sort((x, y) => x.order - y.order)
+  const out: HeadingItem[] = []
+  for (const h2 of chosen) {
+    out.push(h2)
+    items
+      .filter((i) => i.level !== 'H2' && i.parentKey && i.parentKey === h2.key)
+      .sort(byRank)
+      .slice(0, maxChildren)
+      .sort((x, y) => x.order - y.order)
+      .forEach((c) => out.push(c))
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -325,7 +370,7 @@ export async function extractHeadingWords(
   if (hasKey) {
     try {
       const genAI = new GoogleGenerativeAI(effectiveKey!)
-      const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-1.5-pro' })
+      const model = genAI.getGenerativeModel({ model: geminiModelName() })
 
       const prompt = `Topic: "${topic}"
 Heading (H3): "${heading.text}"
@@ -405,7 +450,7 @@ export async function generateCatchyTitle(
   if (hasKey) {
     try {
       const genAI = new GoogleGenerativeAI(effectiveKey!)
-      const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-1.5-pro' })
+      const model = genAI.getGenerativeModel({ model: geminiModelName() })
 
       const prompt = `${prompts.prompt6CatchyTitle.replace('{topic}', topic)}
 Return ONLY the title string, no quotes, strictly under 50 characters.`
@@ -461,7 +506,7 @@ export async function generateTopicalKeywordClusters(
   if (hasKey) {
     try {
       const genAI = new GoogleGenerativeAI(effectiveKey!)
-      const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-1.5-pro' })
+      const model = genAI.getGenerativeModel({ model: geminiModelName() })
 
       const prompt = `Topic: "${topic}"
 ${prompts.prompt5CategorizeKeywords}
@@ -643,7 +688,7 @@ export async function synthesizeSubsectionContent(
   if (hasKey) {
     try {
       const genAI = new GoogleGenerativeAI(effectiveKey!)
-      const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-1.5-pro' })
+      const model = genAI.getGenerativeModel({ model: geminiModelName() })
 
       const prompt = `${prompts.prompt2WordsToContent
         .replace('{topic}', topic)
@@ -800,5 +845,277 @@ Instructions:
     contentHtml: `<p>${p1}</p>\n<p>${p2}</p>`,
     usedWords: used,
     unusedWords: unused,
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 5. Batched NLP extraction + short content (one AI call for ALL headings)
+// ---------------------------------------------------------------------------
+
+/** Model name comes from GEMINI_MODEL; the default is a current fast model. */
+export function geminiModelName(): string {
+  return process.env.GEMINI_MODEL || 'gemini-flash-latest'
+}
+
+const MODEL_FALLBACKS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3.5-flash']
+
+function usableKey(apiKey?: string): string | null {
+  const k = apiKey || process.env.GEMINI_API_KEY
+  return k && k !== 'your-gemini-api-key' && k.trim().length > 0 ? k.trim() : null
+}
+
+/** One Gemini call. If the configured model no longer exists, tries the fallbacks. */
+async function runGemini(prompt: string, key: string): Promise<string> {
+  const genAI = new GoogleGenerativeAI(key)
+  const names = [geminiModelName(), ...MODEL_FALLBACKS.filter((m) => m !== geminiModelName())]
+  let lastErr: unknown
+  for (const name of names) {
+    try {
+      const model = genAI.getGenerativeModel({ model: name })
+      const res = await model.generateContent(prompt)
+      return res.response.text()
+    } catch (err: any) {
+      lastErr = err
+      const msg = String(err?.message || err)
+      // only a missing / retired model is worth retrying with another model
+      if (!/404|not found|is not supported|NOT_FOUND/i.test(msg)) break
+    }
+  }
+  throw lastErr
+}
+
+function parseJsonObject(text: string): any | null {
+  const m = text.match(/\{[\s\S]*\}/)
+  if (!m) return null
+  try {
+    return JSON.parse(m[0])
+  } catch {
+    return null
+  }
+}
+
+export interface BatchResult<T> {
+  results: T[]
+  aiUsed: boolean
+  warning?: string
+}
+
+/**
+ * NLP words for every heading, taken from the text found UNDER THAT HEADING
+ * on the competitor pages. One AI call for all headings (local extractor as fallback).
+ */
+export async function extractWordsForHeadings(
+  topic: string,
+  headings: HeadingItem[],
+  apiKey?: string,
+  prompts: StrategyPrompts = DEFAULT_STRATEGY_PROMPTS
+): Promise<BatchResult<HeadingWordsExtraction>> {
+  const local = (h: HeadingItem): HeadingWordsExtraction => {
+    const text = (h.bodies || []).join(' ')
+    const raw = extractLocalEntitiesAndWords(text, topic)
+    const headingTokens = (topic + ' ' + h.text)
+      .replace(/[^\w\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && w.length <= 22 && !/^[0-9]+$/.test(w))
+    const f = deduplicateAndFormatWords([...headingTokens, ...raw])
+    return {
+      headingId: h.id,
+      headingText: h.text,
+      level: h.level,
+      words: f.words,
+      formattedLines: f.formattedLines,
+      totalWords: f.totalWords,
+      duplicateWordsFound: f.duplicateWordsFound,
+    }
+  }
+
+  const key = usableKey(apiKey)
+  const withText = headings.filter((h) => (h.bodies || []).join(' ').trim().length > 40)
+  if (!key || withText.length === 0) {
+    return {
+      results: headings.map(local),
+      aiUsed: false,
+      warning: !key
+        ? 'Gemini key is not set: NLP words were extracted with the local extractor.'
+        : 'Competitor pages had no text under the headings.',
+    }
+  }
+
+  const blocks = withText
+    .map((h) => `ID: ${h.id}\nHEADING: ${h.text}\nTEXT: ${(h.bodies || []).join(' ').slice(0, 1500)}`)
+    .join('\n\n---\n\n')
+
+  const prompt = `Topic: "${topic}"
+
+${prompts.prompt1ExtractWords.replace('{topic}', topic)}
+
+OUTPUT FORMAT (overrides any formatting above): For EACH block below, extract the entities, semantically related terms, numbers with units and contextual NLP words found in that block's TEXT. Keep multi-word names together (e.g. "Snapdragon 8 Elite", not three separate words). Use only what appears in the TEXT. Do not include shop or selling words (buy, order, cart, deal, discount, delivery).
+Return strict JSON only:
+{"items":[{"id":"<ID>","words":["term1","term2"]}]}
+
+${blocks}`
+
+  try {
+    const parsed = parseJsonObject(await runGemini(prompt, key))
+    const byId = new Map<string, string[]>()
+    for (const it of parsed?.items || []) {
+      if (it?.id && Array.isArray(it.words)) byId.set(String(it.id), it.words.map(String))
+    }
+    const results = headings.map((h) => {
+      const ai = byId.get(h.id)
+      if (!ai || ai.length === 0) return local(h)
+      const f = deduplicateAndFormatWords(ai)
+      return {
+        headingId: h.id,
+        headingText: h.text,
+        level: h.level,
+        words: f.words,
+        formattedLines: f.formattedLines,
+        totalWords: f.totalWords,
+        duplicateWordsFound: f.duplicateWordsFound,
+      }
+    })
+    return { results, aiUsed: true }
+  } catch (err: any) {
+    return {
+      results: headings.map(local),
+      aiUsed: false,
+      warning: 'Gemini NLP extraction failed (' + String(err?.message || err).slice(0, 160) + '). Local extractor used.',
+    }
+  }
+}
+
+export interface ShortSection {
+  headingId: string
+  tag: 'h2' | 'h3' | 'h4'
+  heading: string
+  /** safe HTML: one <p> with optional <strong> */
+  contentHtml: string
+  usedWords: string[]
+}
+
+function escapeHtml(t: string): string {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/**
+ * Keeps at most 3 sentences / 70 words. Plain text from the model is made safe, and the
+ * heading's NLP words that appear in it are bolded here (not trusted to the model).
+ */
+export function formatShortParagraph(
+  text: string,
+  nlpWords: string[] = [],
+  maxSentences = 3,
+  maxWords = 70
+): { html: string; bold: string[] } {
+  const plain = String(text || '').replace(/\*+/g, '').replace(/\s+/g, ' ').trim()
+  // split only where a sentence really ends ("." followed by a space and a new sentence), never inside "6.2-inch"
+  const sentences = plain.split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/)
+  let out = ''
+  let words = 0
+  let count = 0
+  for (const sRaw of sentences) {
+    const sen = sRaw.trim()
+    if (!sen) continue
+    const n = sen.split(/\s+/).length
+    if (count >= maxSentences || (count > 0 && words + n > maxWords)) break
+    out += (out ? ' ' : '') + sen
+    words += n
+    count++
+  }
+
+  const lower = out.toLowerCase()
+  const bold = Array.from(
+    new Set(
+      nlpWords
+        .map((w) => w.trim())
+        .filter((w) => w.length >= 4 && w.length <= 30 && lower.includes(w.toLowerCase()))
+    )
+  )
+    .sort((x, y) => y.length - x.length)
+    .slice(0, 4)
+
+  let html = escapeHtml(out)
+  const done: string[] = []
+  for (const w of bold) {
+    const re = new RegExp('(?<![\\w>])' + escapeHtml(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w<])', 'i')
+    const m = html.match(re)
+    if (!m) continue
+    html = html.replace(re, '<strong>' + m[0] + '</strong>')
+    done.push(m[0])
+  }
+  return { html: '<p>' + html + '</p>', bold: done }
+}
+
+/**
+ * Writes every heading's section in ONE AI call: 2-3 short sentences each, using only the
+ * competitor NLP words (and the verified facts). Without Gemini nothing is invented: returns [].
+ */
+export async function synthesizeAllSections(
+  topic: string,
+  category: string,
+  items: Array<{ heading: HeadingItem; words: string[] }>,
+  verifiedFacts: string,
+  apiKey?: string,
+  prompts: StrategyPrompts = DEFAULT_STRATEGY_PROMPTS
+): Promise<BatchResult<ShortSection>> {
+  const key = usableKey(apiKey)
+  const usable = items.filter((i) => i.words.length >= 3)
+  if (!key) {
+    return { results: [], aiUsed: false, warning: 'Gemini key is not set, so no editorial sections were written (nothing is invented).' }
+  }
+  if (usable.length === 0) return { results: [], aiUsed: false, warning: 'No NLP words were found for any heading.' }
+
+  const blocks = usable
+    .map((i) => `ID: ${i.heading.id}\nHEADING: ${i.heading.text}\nNLP WORDS: ${i.words.slice(0, 40).join(', ')}`)
+    .join('\n\n')
+
+  const prompt = `You write short SEO sections for a "${category}" page about "${topic}". The page already shows the full specs table and prices above this text, so this text only explains things to readers and to Google.
+
+OWNER'S STYLE GUIDE (follow the style, but the length rule below wins):
+${prompts.prompt2WordsToContent.replace('{topic}', topic).replace('{heading}', 'each heading below')}
+
+HARD RULES
+1. For every block write ONLY 2 or 3 short sentences (about 40-60 words). Never more.
+2. Use the NLP WORDS of that block exactly as written. Plain text only: no markdown, no asterisks, no HTML.
+3. Never invent numbers, specs, prices, dates or test results. Use a number only if it is in NLP WORDS or VERIFIED FACTS.
+4. No selling language: never write buy, order, shop, cart, deal, discount, delivery, in stock.
+5. No conclusion, no "in conclusion", no claim that we personally tested anything. Simple English.
+6. Never mention the page itself (no "above", "below", "spec sheet", "this page", "this section"). Say something useful about the heading's topic only.
+
+VERIFIED FACTS:
+${verifiedFacts || 'none'}
+
+${blocks}
+
+Return strict JSON only: {"sections":[{"id":"<ID>","text":"2-3 plain sentences"}]}`
+
+  try {
+    const parsed = parseJsonObject(await runGemini(prompt, key))
+    const byId = new Map<string, string>()
+    for (const sec of parsed?.sections || []) {
+      if (sec?.id && typeof sec.text === 'string') byId.set(String(sec.id), sec.text)
+    }
+    const results: ShortSection[] = []
+    for (const i of usable) {
+      const text = byId.get(i.heading.id)
+      if (!text || text.trim().length < 20) continue
+      const p = formatShortParagraph(text, i.words)
+      results.push({
+        headingId: i.heading.id,
+        tag: i.heading.level === 'H3' ? 'h3' : i.heading.level === 'H4' ? 'h4' : 'h2',
+        heading: i.heading.text,
+        contentHtml: p.html,
+        usedWords: p.bold,
+      })
+    }
+    return { results, aiUsed: true }
+  } catch (err: any) {
+    return {
+      results: [],
+      aiUsed: false,
+      warning: 'Gemini writing failed (' + String(err?.message || err).slice(0, 160) + '). No editorial sections were written.',
+    }
   }
 }

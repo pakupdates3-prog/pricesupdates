@@ -1315,17 +1315,6 @@ export function buildTemplateReplacements(
     replacements['faq_4_answer'] = `It includes a 1-year manufacturer warranty supported by authorized service workshops.`
   }
 
-  // Populate synthesized competitor sections into editorial content placeholders if available
-  if (specs.competitorSections && specs.competitorSections.length > 0) {
-    const sections = specs.competitorSections
-    const contentKeys = Object.keys(replacements).filter((k) => k.endsWith('_content'))
-    sections.forEach((sec, idx) => {
-      if (idx < contentKeys.length) {
-        replacements[contentKeys[idx]] = sec.content
-      }
-    })
-  }
-
   // Common aliases to ensure complete compatibility across old and new category templates
   replacements['listing_name'] = replacements['listing_name'] || topic;
   replacements['hero_description'] = replacements['hero_description'] || replacements['category_specific_overview'] || `${topic} delivers class-leading capabilities, dependable performance, and audited retail availability.`;
@@ -1476,6 +1465,19 @@ export function renderCategoryTemplateHtml(
 `
   if (html.includes('<footer>')) {
     html = html.replace('<footer>', `${userExperienceSectionHtml}\n<footer>`)
+  }
+
+  // 5b. Editorial sections (competitors' headings, 2-3 sentences each) go AFTER the specs / price
+  //     tables, as their own block, so the page first shows what the visitor came for.
+  if (specs.competitorSections && specs.competitorSections.length > 0) {
+    const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const items = specs.competitorSections
+      .map((sec) => `<div class="ed-item" data-level="${sec.tag}"><${sec.tag} class="ed-heading">${esc(sec.heading)}</${sec.tag}>${sec.content}</div>`)
+      .join('\n')
+    const block = `<section class="section" id="editorial"><h2>${esc(cleanTopic)}: In-Depth Guide</h2>\n${items}\n</section>`
+    const anchors = ['<section class="section" id="pros-cons"', '<section class="section" id="faqs"', '</main>']
+    const anchor = anchors.find((a) => html.includes(a))
+    if (anchor) html = html.replace(anchor, block + anchor)
   }
 
   // 6. Scope CSS so it does not bleed into Next.js outer body/header
