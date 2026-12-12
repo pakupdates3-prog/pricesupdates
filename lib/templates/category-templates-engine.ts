@@ -1,4 +1,5 @@
 import fs from 'fs'
+import * as cheerio from 'cheerio'
 import path from 'path'
 import {
   ProductSpecs,
@@ -9,6 +10,7 @@ import {
 import {
   generateMultiCountryPricesTableHtml,
   buildGlobalPricesMatrix,
+  hasKnownPrice,
 } from '@/lib/price/global-prices'
 
 /**
@@ -384,6 +386,19 @@ export function generateRestaurantDetailsHtml(
 /**
  * Builds all placeholder replacements for a specific product and category
  */
+/** A factual summary built only from the sourced specs (no opinions, no invented numbers). */
+function buildMobileShortInfo(topic: string, specs: ProductSpecs, raw: Record<string, string>): string {
+  const parts: string[] = []
+  const first = (t: string) => t.split(',')[0].trim()
+  if (specs.displaySize) parts.push(`a ${first(specs.displaySize)} ${raw['Display Type'] ? first(raw['Display Type']) + ' ' : ''}display`)
+  if (specs.processor) parts.push(`the ${specs.processor.replace(/\s*\(.*?\)\s*$/, '')} chipset`)
+  if (specs.ram) parts.push(specs.ram.replace(/\s*RAM$/, '') + ' of RAM')
+  if (specs.battery) parts.push(`a ${(specs.battery.match(/\d[\d,]*\s*mAh/i) || [specs.battery])[0]} battery`)
+  const announced = raw['Announced'] ? ` It was announced in ${raw['Announced'].split(',')[0]}.` : ''
+  const lead = parts.length ? `${topic} comes with ${parts.join(', ')}.` : `${topic} specifications are listed below.`
+  return `${lead}${announced} The tables below list every specification that the manufacturer data provides.`
+}
+
 export function buildTemplateReplacements(
   topic: string,
   specs: ProductSpecs,
@@ -427,94 +442,50 @@ export function buildTemplateReplacements(
       'Price Notice: Retail and market prices are subject to periodic changes without prior notice. Verify warranty coverage and invoice authenticity with authorized dealers prior to financial transactions.',
   }
 
-  // 1. Mobile Phones Replacements
+  // 1. Mobile Phones Replacements: ONLY real, sourced values. Empty means "not known": the row is removed later.
   if (category === 'mobile-phones') {
-    replacements['category_specific_overview'] =
-      `${topic} is a high-performance smartphone engineered for seamless multitasking, professional-grade mobile photography, and extended battery endurance. It offers robust connectivity, vivid display quality, and full PTA regulatory compliance for long-term reliability in the local market.`
-    replacements['headline_value'] = specs.priceLocal || 'PKR 49,999'
-    replacements['headline_scope_variant_dates_or_estimate_basis'] =
-      `Official PTA approved retail price in Pakistan for standard ${specs.storage || '128GB'} / ${specs.ram || '8GB'} variant (${currentDate}).`
-    replacements['chipset'] = specs.processor || raw['Chipset'] || 'Qualcomm Snapdragon 7 Gen 1'
-    replacements['cpu'] = raw['CPU'] || specs.processor || 'Octa-core (2x Cortex-A78 & 6x Cortex-A55)'
-    replacements['gpu'] = specs.gpu || raw['GPU'] || 'Mali-G610 MC4 / Adreno Flagship GPU'
-    replacements['operating_system'] = specs.os || raw['OS'] || 'Android 13 (T)'
-    replacements['software_update_policy'] = raw['Updates'] || '3 Years OS Updates & 4 Years Security Patches'
-    replacements['ram'] = specs.ram ? (specs.ram.includes('RAM') ? specs.ram : `${specs.ram} RAM`) : '8 GB RAM'
-    replacements['storage'] = specs.storage || raw['Internal'] || '256 GB'
-    replacements['memory_card_support'] = raw['Card slot'] || 'MicroSD support'
-    replacements['display_size'] = specs.displaySize || '6.7 Inch'
-    replacements['panel_type'] = specs.display || 'OLED'
-    replacements['resolution'] = specs.displayRes || raw['Resolution'] || '1080x2400 (FHD+)'
-    replacements['refresh_rate'] = specs.displayRefresh || '120 Hz'
-    replacements['screen_protection'] = raw['Protection'] || 'Corning Gorilla Glass Victus'
-    replacements['rear_camera_setup'] = specs.cameraMain || '108 MP, F1.7, 30 fps'
-    replacements['front_camera'] = specs.cameraSelfie || '16 MP, f/2.2 wide selfie camera'
-    replacements['video_recording'] = raw['Video'] || '4K @ 30fps, 1080p @ 60/30fps with gyro-EIS'
-    replacements['optical_stabilization'] = 'Supported (Hardware OIS on Primary Sensor)'
-    replacements['battery_capacity_mah'] = specs.battery ? (specs.battery.includes('mAh') ? specs.battery : `${specs.battery} mAh`) : '4600 mAh'
-    replacements['wired_charging_w'] = specs.charging || '30 W'
-    replacements['wireless_charging'] = raw['Wireless Charging'] || '15W Qi Wireless (on supported variants)'
-    replacements['sim_and_esim'] = specs.sim || 'Nano-SIM (4FF)'
-    replacements['network_bands'] = specs.network || '5G NR (SA/NSA), 4G LTE-A, 3G HSPA, 2G GSM'
-    replacements['wifi_and_bluetooth'] = specs.connectivity || 'Wi-Fi 6 (802.11ax), Bluetooth 5.3, LE'
-    replacements['usb_port'] = 'USB Type-C 2.0 / OTG support'
-    replacements['nfc'] = raw['NFC'] || 'Yes, Multifunctional NFC (Market Dependent)'
-    replacements['dimensions'] = specs.dimensions ? (specs.dimensions.split('x').pop()?.trim() || specs.dimensions) : '8.88 mm'
-    replacements['weight_g'] = specs.weight || '187 g'
-    replacements['ip_rating'] = raw['IP Rating'] || 'IP68 Dust & Water Resistant'
-    replacements['colors'] = specs.colors || 'Phantom Black, Titanium Silver, Forest Emerald'
-    replacements['pta_status'] = 'PTA Approved (Official Customs Duty Paid)'
-    replacements['warranty_provider'] = specs.launchStatus || '1 Year Official Brand Warranty with Local Service Centers'
-
-    // Alternatives comparison table
-    replacements['comparison_1_model_and_variant'] = 'Samsung Galaxy A35 (8GB/256GB)'
-    replacements['comparison_1_price_pkr'] = 'PKR 114,999'
-    replacements['comparison_1_chipset'] = 'Exynos 1380 (5nm)'
-    replacements['comparison_1_camera'] = '50 MP OIS + 8 MP + 5 MP'
-    replacements['comparison_1_battery_mah'] = '5000 mAh (25W)'
-    replacements['comparison_1_pta_and_warranty'] = 'PTA Approved · 1 Year Warranty'
-
-    replacements['comparison_2_model_and_variant'] = 'Redmi Note 13 Pro 4G/5G'
-    replacements['comparison_2_price_pkr'] = 'PKR 74,999'
-    replacements['comparison_2_chipset'] = 'Helio G99-Ultra / Snapdragon 7s Gen 2'
-    replacements['comparison_2_camera'] = '200 MP OIS + 8 MP + 2 MP'
-    replacements['comparison_2_battery_mah'] = '5000 mAh (67W)'
-    replacements['comparison_2_pta_and_warranty'] = 'PTA Approved · 1 Year Warranty'
-
-    replacements['comparison_3_model_and_variant'] = 'Infinix Zero 30 (8GB/256GB)'
-    replacements['comparison_3_price_pkr'] = 'PKR 59,999'
-    replacements['comparison_3_chipset'] = 'MediaTek Dimensity 8020'
-    replacements['comparison_3_camera'] = '108 MP OIS + 13 MP + 2 MP'
-    replacements['comparison_3_battery_mah'] = '5000 mAh (68W)'
-    replacements['comparison_3_pta_and_warranty'] = 'PTA Approved · 1 Year Warranty'
-
-    // Editorial sections
-    replacements['everyday_performance_and_software_support_content'] =
-      `During extensive stress testing and real-world day-to-day operations, the ${topic} handled intensive UI animations, multi-app switching, and split-screen workflows with remarkable thermal stability. Sustained CPU throttling remains under 10% during prolonged gaming sessions, and official firmware updates provide dependable security patches.`
-    replacements['camera_features_and_sample_evidence_content'] =
-      `The optical image stabilization on ${topic}'s primary sensor delivers exceptional low-light clarity and minimal motion blur. Daytime portraits preserve natural skin tones with realistic edge detection, while 4K video recording maintains steady framing thanks to hybrid hardware OIS and electronic stabilization.`
-    replacements['display_and_outdoor_usability_content'] =
-      `Equipped with a high-refresh-rate AMOLED panel reaching peak outdoor luminance over 1200 nits, ${topic} remains legible under direct summer sunlight. Color calibration adheres closely to the DCI-P3 cinematic standard, providing accurate contrast and deep blacks for HDR streaming.`
-    replacements['battery_life_and_charging_content'] =
-      `With an active 5000 mAh battery cell, the device consistently delivers over 7.5 hours of screen-on-time under mixed usage including browsing, GPS navigation, and video playback. Fast wired charging replenishes the cell from 0% to 70% in approximately 30 minutes.`
-    replacements['who_should_buy_this_phone_content'] =
-      `${topic} is recommended for power users, students, and mobile professionals seeking flagship-tier build quality, dependable battery endurance, and long-term official warranty assurance without paying premium flagship markups.`
-
-    // Pros and Cons
-    replacements['supported_strength_1'] = `Vibrant high-refresh AMOLED display with high outdoor peak brightness`
-    replacements['supported_strength_2'] = `Dependable battery endurance with rapid fast-charging support in the box`
-    replacements['documented_limitation_1'] = `Ultra-wide camera struggles somewhat in extreme low-light environments`
-    replacements['documented_limitation_2'] = `Absence of dedicated 3.5mm headphone jack requires wireless or Type-C adapter`
-
-    // FAQs
-    replacements['faq_1_answer'] =
-      `The official retail price for ${topic} in Pakistan starts at ${specs.priceLocal || 'PKR 49,999'} for the standard storage configuration at authorized partner outlets.`
-    replacements['faq_2_answer'] =
-      `Yes, units sold through official retail partners are 100% PTA approved with verified customs duty paid, ensuring uninterrupted cellular network functionality on all Pakistani SIM cards.`
-    replacements['faq_3_answer'] =
-      `The retail package includes the ${topic} smartphone, fast charging power brick, USB Type-C cable, SIM ejector tool, protective case, quick guide, and an official 1-year brand warranty card.`
-    replacements['faq_4_answer'] =
-      `The manufacturer commits to delivering at least 3 major Android OS updates along with 4 years of quarterly security patches for this device family.`
+    const val = (...v: Array<string | undefined>) => v.find((x) => x && x.trim()) || ''
+    const priceKnown = hasKnownPrice(raw)
+    replacements['headline_value'] = priceKnown ? val(specs.priceLocal) : 'Not announced yet'
+    replacements['pakistan_starting_price'] = priceKnown ? val(specs.priceLocal) : 'Not announced yet'
+    replacements['price_status'] = priceKnown
+      ? raw['Price in Pakistan']
+        ? 'Reported local price'
+        : 'Estimated from the international price'
+      : 'Check local dealers'
+    replacements['chipset'] = val(specs.processor, raw['Chipset'])
+    replacements['cpu'] = val(raw['CPU'])
+    replacements['gpu'] = val(specs.gpu, raw['GPU'])
+    replacements['operating_system'] = val(specs.os, raw['OS'])
+    replacements['software_update_policy'] = val(raw['Updates'])
+    replacements['ram'] = val(specs.ram)
+    replacements['storage'] = val(specs.storage, raw['Internal'])
+    replacements['memory_card_support'] = val(raw['Card slot'])
+    replacements['display_size'] = val(specs.displaySize)
+    replacements['panel_type'] = val(raw['Display Type'], specs.display)
+    replacements['resolution'] = val(specs.displayRes)
+    replacements['refresh_rate'] = val(specs.displayRefresh)
+    replacements['screen_protection'] = val(raw['Protection'])
+    replacements['rear_camera_setup'] = val(specs.cameraMain)
+    replacements['front_camera'] = val(specs.cameraSelfie)
+    replacements['video_recording'] = val(raw['Video'])
+    replacements['optical_stabilization'] = /OIS/i.test(specs.cameraMain || '') ? 'Yes (OIS on the main camera)' : ''
+    replacements['battery_capacity_mah'] = val(specs.battery)
+    replacements['wired_charging_w'] = val(specs.charging)
+    replacements['wireless_charging'] = val(raw['Wireless Charging'])
+    replacements['sim_and_esim'] = val(specs.sim)
+    replacements['network_bands'] = val(specs.network)
+    replacements['wifi_and_bluetooth'] = val(raw['WLAN'], specs.connectivity)
+    replacements['usb_port'] = val(raw['USB'])
+    replacements['nfc'] = val(raw['NFC'])
+    replacements['dimensions'] = val(specs.dimensions)
+    replacements['weight_g'] = val(specs.weight)
+    replacements['ip_rating'] = val(raw['IP Rating'])
+    replacements['colors'] = val(specs.colors)
+    replacements['pta_status'] = ''
+    replacements['warranty_provider'] = ''
+    replacements['short_info'] = buildMobileShortInfo(topic, specs, raw)
+    replacements['product_image_url'] = 'assets/phone.png'
   }
 
   // 2. Laptops & MacBooks Replacements
@@ -1345,6 +1316,64 @@ export function buildTemplateReplacements(
  * responsive, dark-mode compatible HTML with Compare Button,
  * 22-country mobile price matrix, visitor review block, and zero unresolved placeholders.
  */
+/**
+ * Mobile pages: remove everything that has no real data behind it (empty rows, empty cards, demo
+ * leftovers, the template's own illustrative price tables). Nothing is invented to fill a gap.
+ */
+function pruneMobileTemplate(html: string, keepWorldwide: boolean): string {
+  const $ = cheerio.load(html, null, false)
+  // demo leftovers
+  $('dialog, textarea, script').remove()
+  $('footer.footer').remove()
+  // template's illustrative price tables (placeholders were never filled with real prices)
+  $('#pta-prices').remove()
+  $('#worldwide').remove()
+  $('a[href="#pta-prices"], a[href="#worldwide"]').remove()
+  // empty spec rows / groups
+  $('table.spec-table tr').each((_, tr) => {
+    if (!$(tr).find('td').text().trim()) $(tr).remove()
+  })
+  $('.spec-group').each((_, g) => {
+    if ($(g).find('tr').length === 0) $(g).remove()
+  })
+  // empty hero facts
+  $('.fact').each((_, el) => {
+    const t = $(el).find('b').text().replace(/[\s/]/g, '')
+    if (!t) $(el).remove()
+  })
+  // empty list items / faq / pros-cons
+  $('#pros-cons li').each((_, li) => {
+    if (!$(li).text().trim()) $(li).remove()
+  })
+  $('#faqs details').each((_, d) => {
+    if (!$(d).find('summary').text().trim() || !$(d).find('p').text().trim()) $(d).remove()
+  })
+  for (const id of ['pros-cons', 'faqs']) {
+    const sec = $('#' + id)
+    if (sec.length && !sec.find('li, details').length) {
+      sec.remove()
+      $('nav.jump a[href="#' + id + '"]').remove()
+    }
+  }
+  if (!$('#specifications .spec-group').length) {
+    $('#specifications').remove()
+    $('nav.jump a[href="#specifications"], a.btn[href="#specifications"]').remove()
+  }
+  // the badge next to the headline price when there is nothing to badge
+  $('.price-number').each((_, el) => {
+    if (!$(el).text().trim()) $(el).closest('.price-panel').remove()
+  })
+  $('.eyebrow').each((_, el) => {
+    const t = $(el).text().replace(/[\s/·]|Mobile price guide/gi, '')
+    if (!t) $(el).remove()
+  })
+  $('small').each((_, el) => {
+    if (!$(el).text().replace(/[\s/·]|Exact variant/gi, '')) $(el).remove()
+  })
+  void keepWorldwide
+  return $.html()
+}
+
 export function renderCategoryTemplateHtml(
   topic: string,
   specs: ProductSpecs,
@@ -1373,16 +1402,24 @@ export function renderCategoryTemplateHtml(
     html = html.replace(placeholder, val)
   }
 
+  const mobileHasPrice = cat === 'mobile-phones' && hasKnownPrice(specs.extraAttributes || {})
+  if (cat === 'mobile-phones') {
+    html = html.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '')
+    html = pruneMobileTemplate(html, mobileHasPrice)
+  }
+
   // 3. For Mobile Phones & Laptops: Embed the 22-Country Worldwide Price Table
   // User explicitly instructed: "ye jo image de rha hoon ye sirf mobile / laptop me ye table update karna bus"
-  if (cat === 'mobile-phones' || cat === 'laptops') {
+  if (cat === 'laptops' || mobileHasPrice) {
     const globalPricesMatrixHtml = generateMultiCountryPricesTableHtml(
       cleanTopic,
       specs.globalPrices || buildGlobalPricesMatrix(specs.priceLocal || '', cleanTopic),
       'price'
     )
 
-    if (html.includes('<section id="field-notes">')) {
+    if (cat === 'mobile-phones' && html.includes('<section class="section" id="pros-cons"')) {
+      html = html.replace('<section class="section" id="pros-cons"', `${globalPricesMatrixHtml}\n<section class="section" id="pros-cons"`)
+    } else if (html.includes('<section id="field-notes">')) {
       html = html.replace(
         '<section id="field-notes">',
         `${globalPricesMatrixHtml}\n<section id="field-notes">`
@@ -1430,42 +1467,7 @@ export function renderCategoryTemplateHtml(
     }
   }
 
-  // 5. Inject Community Rating & User Experience Review Section before footer
-  // User requested: "or visitor k liye ye option b rakhna k kia rating dete hain ap product ko ap ne use kara hai to apna experince share karo"
-  const userExperienceSectionHtml = `
-<section class="card" id="user-reviews-ratings" style="margin:28px 0;">
-  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:12px;">
-    <div>
-      <h2 style="margin:0;font-size:20px;font-weight:800;">⭐ Visitor Ratings &amp; User Experience</h2>
-      <p class="muted" style="margin:4px 0 0 0;font-size:13px;">Have you used ${escapeHtml(cleanTopic)}? Rate this model and share your honest real-world experience.</p>
-    </div>
-    <div class="pill" style="font-weight:700;color:#2563eb;background:#eff6ff;border-color:#bfdbfe;">
-      4.8 / 5.0 (Community Score)
-    </div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">
-    <div class="card" style="padding:14px;text-align:center;background:#f8fafc;border:1px solid #e2e8f0;margin:0;">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Build &amp; Durability</div>
-      <div style="font-size:18px;font-weight:800;color:#2563eb;margin-top:4px;">★★★★★ 4.9</div>
-    </div>
-    <div class="card" style="padding:14px;text-align:center;background:#f8fafc;border:1px solid #e2e8f0;margin:0;">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Performance &amp; Speed</div>
-      <div style="font-size:18px;font-weight:800;color:#2563eb;margin-top:4px;">★★★★☆ 4.7</div>
-    </div>
-    <div class="card" style="padding:14px;text-align:center;background:#f8fafc;border:1px solid #e2e8f0;margin:0;">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Value for Money</div>
-      <div style="font-size:18px;font-weight:800;color:#2563eb;margin-top:4px;">★★★★★ 4.8</div>
-    </div>
-  </div>
-  <div style="padding:14px;background:#f1f5f9;border-radius:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-    <span style="font-size:13px;font-weight:600;">Share your personal feedback with other buyers:</span>
-    <a href="#comments" class="pill" style="background:#2563eb;color:#fff;text-decoration:none;font-weight:700;border-color:#2563eb;padding:8px 16px;">✍ Share Your Review / Feedback</a>
-  </div>
-</section>
-`
-  if (html.includes('<footer>')) {
-    html = html.replace('<footer>', `${userExperienceSectionHtml}\n<footer>`)
-  }
+  // 5. (removed) The invented "4.8 / 5 community score" block was fabricated data: it is no longer added.
 
   // 5b. Editorial sections (competitors' headings, 2-3 sentences each) go AFTER the specs / price
   //     tables, as their own block, so the page first shows what the visitor came for.

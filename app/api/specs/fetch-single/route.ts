@@ -16,9 +16,12 @@ import {
   CompetitorSection,
 } from '@/lib/research/competitor-summarizer'
 import { crawlAndExtractProduct } from '@/lib/research/universal-search'
+import { generateAndStoreDeviceImage } from '@/lib/media/ai-image'
 import { generateStudioThumbnail, fetchDevicePhotosAndConvertToWebp } from '@/lib/media/thumbnail-generator'
 import { createSlug } from '@/lib/utils'
-import { checkIsDuplicate, recordDuplicateNotification } from '@/lib/content/duplicate-detector'
+import { parseGsmarenaSpecs, normalizeGsmarenaSpecs, countRealSpecs } from '@/lib/specs/gsmarena'
+import { mergeMissingSpecs, hasLegacyFabrication } from '@/lib/specs/merge'
+import { checkIsDuplicate, recordDuplicateNotification, normalizeTitleForComparison } from '@/lib/content/duplicate-detector'
 import { extractLocalEntitiesAndWords } from '@/lib/ai/strategy'
 
 function deduplicateString(val: string): string {
@@ -161,9 +164,14 @@ export async function POST(req: Request) {
     // Prevents duplicate post clutter across Mobile, Generators, Solar, Cars, etc.
     // =========================================================================
     const { forceOverwrite = false, sourceMode = 'SINGLE' } = body
+    let dupExisting: { id: string; title: string; slug: string; status: string } | null = null
     if (!forceOverwrite) {
       const dupCheck = await checkIsDuplicate(cleanModelName)
-      if (dupCheck.isDuplicate && dupCheck.existingPost) {
+      if (dupCheck.isDuplicate && dupCheck.existingPost && body.mergeDuplicates !== false) {
+        // Merge mode (default): analyse the new data and add what the existing post is missing
+        dupExisting = dupCheck.existingPost
+        await recordDuplicateNotification(cleanModelName, dupCheck.existingPost, sourceMode)
+      } else if (dupCheck.isDuplicate && dupCheck.existingPost) {
         await recordDuplicateNotification(cleanModelName, dupCheck.existingPost, sourceMode)
         return NextResponse.json({
           success: false,
@@ -241,35 +249,12 @@ export async function POST(req: Request) {
             scrapedImage = photoSrc
           }
 
-          const hlDisplaySize = $('[data-spec="displaysize-hl"]').text().trim()
-          const hlDisplayRes = $('[data-spec="displayres-hl"]').text().trim()
-          const hlCam = $('[data-spec="camerapixels-hl"]').text().trim()
-          const hlRam = $('[data-spec="ramsize-hl"]').text().trim()
-          const hlChip = $('[data-spec="chipset-hl"]').text().trim()
-          const hlBat = $('[data-spec="batsize-hl"]').text().trim()
-
-          if (hlDisplaySize) rawSpecs['Display'] = `${hlDisplaySize} AMOLED, ${hlDisplayRes || '120Hz'}`
-          if (hlCam) rawSpecs['Main Camera'] = `${hlCam} MP Camera with OIS`
-          if (hlRam) rawSpecs['RAM'] = `${hlRam} GB RAM`
-          if (hlChip) rawSpecs['Processor'] = hlChip
-          if (hlBat) rawSpecs['Battery'] = `${hlBat} mAh Battery`
-
-          $('#specs-list tr').each((_, el) => {
-            const key = $(el).find('td.ttl').text().trim()
-            const val = $(el).find('td.nfo').text().trim()
-            if (key && val) rawSpecs[key] = deduplicateString(val)
-          })
-
-          $('table tr').each((_, row) => {
-            const cells = $(row).find('td, th')
-            if (cells.length >= 2) {
-              const k = $(cells[0]).text().replace(/\s+/g, ' ').trim()
-              const v = $(cells[1]).text().replace(/\s+/g, ' ').trim()
-              if (k && v && k.length < 50 && v.length < 400 && !rawSpecs[k]) {
-                rawSpecs[k] = deduplicateString(v)
-              }
-            }
-          })
+          // Real, section-aware parse of the GSMArena tables (nothing is guessed or defaulted)
+          const parsed = normalizeGsmarenaSpecs(parseGsmarenaSpecs($))
+          if (countRealSpecs(parsed) < 3) {
+            throw new Error('The source page returned no specification tables (blocked or wrong page); nothing was saved.')
+          }
+          Object.assign(rawSpecs, parsed)
 
           if (rawSpecs['Internal']) rawSpecs['Storage'] = rawSpecs['Internal']
           if (rawSpecs['OS']) rawSpecs['OS'] = deduplicateString(rawSpecs['OS'])
@@ -291,6 +276,13 @@ export async function POST(req: Request) {
           console.warn(`Scraping warning for ${targetUrl}:`, err.message)
         }
       }
+    }
+
+    if (category === 'mobile-phones' && countRealSpecs(rawSpecs) < 3) {
+      return NextResponse.json(
+        { success: false, error: `No real specifications could be read for "${cleanModelName}" (source blocked or model not found). Nothing was saved.` },
+        { status: 422 }
+      )
     }
 
     // Deduplicate and assemble canonical specifications for the specific category
@@ -328,8 +320,16 @@ export async function POST(req: Request) {
     // Generate or attach official studio thumbnail & multi-angle WebP device photos
     // User constraint: Celebrities MUST NOT have photos/images (strictly financial/career intelligence)
     let thumbnailResult: any = null
-    if (category !== 'celebrities') {
+    const dupOld = dupExisting
+      ? await prisma.post.findUnique({
+          where: { id: dupExisting.id },
+          select: { id: true, title: true, content: true, excerpt: true, status: true, featuredImageId: true },
+        })
+      : null
+    // An existing post that already has a featured image keeps it (no new image work)
+    if (category !== 'celebrities' && !(dupOld && dupOld.featuredImageId)) {
       try {
+        let hasRealPhoto = !!scrapedImage
         if (category === 'mobile-phones' || category === 'laptops') {
           const devicePhotos = await fetchDevicePhotosAndConvertToWebp(
             scrapedTitle,
@@ -338,6 +338,7 @@ export async function POST(req: Request) {
             scrapedImage
           )
           if (devicePhotos.frontUrl) {
+            hasRealPhoto = true
             tablesHtml = tablesHtml.replace(/assets\/phone\.png/g, devicePhotos.frontUrl)
             tablesHtml = tablesHtml.replace(/assets\/laptop\.png/g, devicePhotos.frontUrl)
           }
@@ -364,7 +365,22 @@ export async function POST(req: Request) {
                             ? 'Restaurants'
                             : 'Mobile Phones'
 
-        thumbnailResult = await generateStudioThumbnail({
+        // No real photo of this model could be found: generate an illustration of the same model with AI
+        // (needs an image-capable Gemini key; on any failure the studio card below is used instead).
+        let aiImage: { mediaId: string; url: string } | null = null
+        if (!hasRealPhoto && (category === 'mobile-phones' || category === 'laptops')) {
+          try {
+            aiImage = await generateAndStoreDeviceImage(scrapedTitle, createSlug(scrapedTitle), {
+              category,
+              colors: canonicalSpecs.colors,
+              userId: __auth.userId,
+            })
+          } catch (aiErr: any) {
+            console.warn('AI image skipped:', String(aiErr.message).slice(0, 120))
+          }
+        }
+
+        thumbnailResult = aiImage || await generateStudioThumbnail({
           title: scrapedTitle,
           slug: createSlug(scrapedTitle),
           category: categoryLabel,
@@ -386,12 +402,81 @@ export async function POST(req: Request) {
       }
     }
 
+    // A picture slot that never got a real image is removed instead of leaving an empty/placeholder src
+    tablesHtml = tablesHtml.replace(/<figure class="product-art">\s*<img[^>]*src="(?:\/?assets\/[^"]*|)"[^>]*>\s*<\/figure>/gi, '')
+
     // Full standardized content body (Category Template + NLP Keyword Cluster)
     const fullContentHtml = `
 ${tablesHtml}
 
 ${nlpClusterHtml}
 `.trim()
+
+    // =====================================================================
+    // DUPLICATE MERGE: the model already exists (draft or published). Instead of skipping it we
+    // compare with the freshly fetched data and add what the old post is missing.
+    // =====================================================================
+    if (dupOld && normalizeTitleForComparison(scrapedTitle) !== normalizeTitleForComparison(dupOld.title)) {
+      // The source page belongs to a different model: never merge its data into this post
+      return NextResponse.json({
+        success: false,
+        isDuplicate: true,
+        existingPost: dupExisting,
+        error: `Source page is "${scrapedTitle}", not "${dupOld.title}"; the existing post was left unchanged.`,
+      }, { status: 409 })
+    }
+    if (dupOld) {
+      let mode: 'none' | 'merged' | 'regenerated' = 'none'
+      let nextContent = dupOld.content
+      let added: string[] = []
+      if (hasLegacyFabrication(dupOld.content) && dupOld.status !== 'PUBLISHED') {
+        nextContent = fullContentHtml
+        mode = 'regenerated'
+      } else {
+        const m = mergeMissingSpecs(dupOld.content, fullContentHtml)
+        added = [...m.added, ...m.filled]
+        if (added.length) {
+          nextContent = m.html
+          mode = 'merged'
+        }
+      }
+      const needsImage = !dupOld.featuredImageId && !!thumbnailResult?.mediaId
+      if (saveToDb && (mode !== 'none' || needsImage)) {
+        if (mode !== 'none') {
+          await prisma.postRevision.create({
+            data: {
+              postId: dupOld.id,
+              title: dupOld.title,
+              content: dupOld.content,
+              excerpt: dupOld.excerpt,
+              authorId: __auth.userId,
+              note: mode === 'regenerated' ? 'Before regenerating from real source data' : 'Before adding missing specs from a duplicate import',
+            },
+          })
+        }
+        await prisma.post.update({
+          where: { id: dupOld.id },
+          data: {
+            ...(mode !== 'none' ? { content: nextContent } : {}),
+            ...(needsImage ? { featuredImageId: thumbnailResult.mediaId } : {}),
+            updatedAt: new Date(),
+          },
+        })
+      }
+      return NextResponse.json({
+        success: true,
+        isDuplicate: true,
+        title: dupOld.title,
+        existingPost: dupExisting,
+        merged: { mode, added, count: added.length, imageAdded: needsImage },
+        message:
+          mode === 'regenerated'
+            ? `"${dupOld.title}" already existed with template/placeholder data; it was rebuilt from the real source specs (status unchanged).`
+            : mode === 'merged'
+              ? `"${dupOld.title}" already existed; ${added.length} missing spec(s) were added.`
+              : `"${dupOld.title}" already existed and has every spec the source offers; nothing to add.`,
+      })
+    }
 
     let savedPost: any = null
 

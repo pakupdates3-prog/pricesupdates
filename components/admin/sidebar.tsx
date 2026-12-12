@@ -84,6 +84,7 @@ const navSections: NavSection[] = [
       { label: 'Categories', href: '/admin/categories', icon: FolderTree },
       { label: 'Tags', href: '/admin/tags', icon: Tags },
       { label: 'Internal Links', href: '/admin/internal-links', icon: Link2 },
+      { label: 'Repair Posts', href: '/admin/draft-repair', icon: Wrench },
       { label: 'Duplicate Manager', href: '/admin/duplicates', icon: CopyCheck, badge: 'Guard' },
       { label: 'Comments', href: '/admin/comments', icon: MessageSquare },
       { label: 'Media Library', href: '/admin/media', icon: ImageIcon },

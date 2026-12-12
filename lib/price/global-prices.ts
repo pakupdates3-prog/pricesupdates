@@ -208,6 +208,12 @@ export function estimateGlobalMspFromModelName(productTitle: string): number {
  * CRITICAL RULE: Pakistan has heavy PTA tax and duties. All other 21 countries
  * are calibrated strictly from clean international USD MSRP and their own local VAT/taxes.
  */
+/** true only when the source really gave a price (USD / EUR / PKR ...), never for guessed prices */
+export function hasKnownPrice(raw: Record<string, string>): boolean {
+  const text = [raw['Price'], raw['Price in Pakistan'], raw['Price USD'], raw['Price EUR']].filter(Boolean).join(' ')
+  return text.trim().length > 0 && Object.keys(parseRawPrices(text)).length > 0
+}
+
 export function buildGlobalPricesMatrix(
   input: string | Array<{ amount: number; currencyCode: string }>,
   productTitle = ''
@@ -263,7 +269,7 @@ export function buildGlobalPricesMatrix(
         const dutyFactor = baseUsd > 600 ? 1.48 : (baseUsd > 300 ? 1.35 : 1.20)
         localAmount = Math.round(baseUsd * 278 * dutyFactor)
         isOfficial = false
-        marketNote = 'Estimated Retail (PTA Tax & Import Duties Included)'
+        marketNote = 'Estimated retail (import duties and PTA tax assumed)'
       }
     } else if (market.code === 'USD') {
       // USA: Always clean international USD MSRP
@@ -291,7 +297,9 @@ export function buildGlobalPricesMatrix(
       amountFormatted: market.format(localAmount),
       usdConverted: `$${baseUsd.toLocaleString()}`,
       status: isOfficial ? 'Official Retail' : 'Expected Rate',
-      marketNote,
+      marketNote: isOfficial
+        ? marketNote.replace(/Official Verified Retail/, 'Reported price')
+        : 'Estimated: reference price converted at a fixed rate' + ((market.note.match(/\(([^)]*(?:VAT|GST|Tax|IVA|BTW|PPN|KDV)[^)]*)\)/i) || [])[1] ? ', typical local tax (' + (market.note.match(/\(([^)]*(?:VAT|GST|Tax|IVA|BTW|PPN|KDV)[^)]*)\)/i) || [])[1] + ')' : ''),
     }
   })
 }
@@ -310,8 +318,8 @@ export function generateMultiCountryPricesTableHtml(
     : `${topic} International Prices (22 Countries)`
   const subtitleText = isWealth
     ? 'Verified financial conversion rates based on official global exchange parity and market valuation.'
-    : 'Pre-tax manufacturer MSRP vs. localized landed retail prices with import customs and VAT.'
-  const colValueHeader = isWealth ? 'Estimated Net Worth' : 'Official Retail Price'
+    : 'Reference price converted into local currencies. Only rows marked “Reported price” come from the source.'
+  const colValueHeader = isWealth ? 'Estimated Net Worth' : 'Price'
 
   return `
 <!-- 🌐 GLOBAL BENCHMARK INTELLIGENCE TABLE (22 COUNTRIES) -->
@@ -375,13 +383,9 @@ export function generateMultiCountryPricesTableHtml(
             ${p.usdConverted}
           </td>
           <td style="padding:13px 18px; white-space:nowrap;">
-            ${isPakistan ? `
-            <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:9999px; padding:3.5px 12px; font-size:11px; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
-              ✓ Verified Official
-            </span>` : `
-            <span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:9999px; padding:3.5px 12px; font-size:11px; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
-              ✓ Official Store
-            </span>`}
+            ${p.status === 'Official Retail' ? `
+            <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:9999px; padding:3.5px 12px; font-size:11px; font-weight:600;">✓ Reported price</span>` : `
+            <span style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; border-radius:9999px; padding:3.5px 12px; font-size:11px; font-weight:600;">≈ Estimated</span>`}
           </td>
           <td style="padding:13px 20px; color:#64748b; font-size:12px; line-height:1.5;">
             ${p.marketNote}
@@ -395,10 +399,7 @@ export function generateMultiCountryPricesTableHtml(
   <!-- Footer Notes -->
   <div style="padding:14px 24px; background:#f8fafc; border-top:1px solid #e2e8f0; font-size:11.5px; color:#64748b; line-height:1.7;">
     <p style="margin:0 0 4px 0;">
-      * <b>Note:</b> Pakistan price accounts for full official regulatory customs duties &amp; PTA taxes. Other global markets represent clean official manufacturer regional MSRPs with localized VAT.
-    </p>
-    <p style="margin:0; font-size:11px; color:#94a3b8;">
-      <b>Source:</b> Direct Brand Portals &amp; Authorized Importer Tariffs
+      * <b>Note:</b> “Reported price” means the price comes from the source data. “Estimated” rows are currency conversions of that reference price with a typical local tax added; they are <b>not store listings</b>. Always confirm the final price with a local seller.
     </p>
   </div>
 </div>

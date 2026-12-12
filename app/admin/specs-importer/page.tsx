@@ -281,7 +281,9 @@ export default function SpecsImporterPage() {
       setSingleResult(data)
       setForceOverwrite(false) // Reset force flag
 
-      if (data.isDuplicate) {
+      if (data.isDuplicate && data.merged) {
+        toast({ title: '🔁 Already on the site: checked and merged', description: data.message, variant: 'success' })
+      } else if (data.isDuplicate) {
         toast({
           title: '⚠️ Duplicate Model Skipped',
           description: `"${data.existingPost?.title}" already exists on the site. View existing post or update it.`,
@@ -488,7 +490,11 @@ export default function SpecsImporterPage() {
           })
           const resData = await res.json()
           if (!res.ok) throw new Error(resData.error || 'Failed to import')
-          if (resData.isDuplicate) {
+          if (resData.isDuplicate && resData.merged) {
+            const mg = resData.merged
+            setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'SUCCESS' } : d)))
+            setBulkLogs((prev) => [`🔁 EXISTS: ${dev.name}: ${mg.mode === 'regenerated' ? 'rebuilt from real specs' : mg.mode === 'merged' ? `${mg.count} missing spec(s) added` : 'nothing missing'}${mg.imageAdded ? ' + image added' : ''}.`, ...prev.slice(0, 40)])
+          } else if (resData.isDuplicate) {
             setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'DUPLICATE' } : d)))
             setBulkLogs((prev) => [`⚠️ SKIPPED DUPLICATE: ${dev.name} already exists as "${resData.existingPost?.title}".`, ...prev.slice(0, 40)])
           } else {

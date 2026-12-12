@@ -613,55 +613,36 @@ export function buildSpecsFromRaw(
     }
   }
 
-  // Default: Mobile Phones / Tablets
-  const isTablet = topic.toLowerCase().includes('tab') || topic.toLowerCase().includes('pad')
-
+  // Default: Mobile Phones / Tablets.
+  // Only values that were really read from the source page are used. A missing value stays empty
+  // and the page simply leaves that row out (nothing is invented).
   return {
     category: 'mobile-phones',
-    display:
-      rawSpecs['Display'] ||
-      (isTablet
-        ? '14.6" Dynamic AMOLED 2X, 120Hz, HDR10+, 1848 x 2960 pixels'
-        : '6.67" Dynamic AMOLED 2X, 120Hz, 1080 x 2400 pixels'),
-    cameraMain:
-      rawSpecs['Main Camera'] ||
-      rawSpecs['Primary'] ||
-      (isTablet
-        ? 'Dual 13MP (wide) + 8MP (ultra-wide), 4K@30fps'
-        : '50 MP (wide, OIS) + 12 MP (ultra-wide) + 10 MP (telephoto)'),
-    cameraSelfie:
-      rawSpecs['Selfie Camera'] ||
-      rawSpecs['Secondary'] ||
-      (isTablet ? 'Dual 12MP (wide) + 12MP (ultra-wide)' : '12 MP, f/2.2, Dual Pixel PDAF, 4K@60fps'),
-    ram: rawSpecs['RAM'] || rawSpecs['Memory'] || '8GB / 12GB LPDDR5X',
-    storage: rawSpecs['Storage'] || rawSpecs['Internal'] || '128GB / 256GB / 512GB',
-    battery:
-      rawSpecs['Battery'] ||
-      (isTablet ? '11,200 mAh, 45W wired fast charging' : '5000 mAh Li-Po, non-removable'),
-    charging: rawSpecs['Charging'] || '45W Wired Fast Charging',
-    processor:
-      rawSpecs['Processor'] ||
-      rawSpecs['Chipset'] ||
-      'Octa-core High Performance 3nm Architecture',
-    os: rawSpecs['OS'] || 'Android 14 / Android 15, upgradable',
-    build:
-      rawSpecs['Build'] ||
-      (isTablet
-        ? 'Glass front, aluminum frame, aluminum back, IP68 dust/water resistant'
-        : 'Glass front, aluminum/titanium frame, glass back, IP68 water resistant'),
-    dimensions: rawSpecs['Dimensions'] || '162.3 x 79.0 x 8.6 mm',
-    weight: rawSpecs['Weight'] || '200 g',
-    sim: rawSpecs['SIM'] || 'Nano-SIM and eSIM or Dual SIM',
-    connectivity: rawSpecs['WLAN'] || 'Wi-Fi 7, Bluetooth 5.4, GPS, NFC, USB Type-C',
-    network: rawSpecs['Technology'] || 'GSM / HSPA / LTE / 5G',
-    sensors:
-      rawSpecs['Sensors'] ||
-      'Fingerprint (under display, ultrasonic), accelerometer, gyro, proximity, compass',
-    sound: rawSpecs['Loudspeaker'] || 'Yes, with stereo speakers',
-    jack35: rawSpecs['3.5mm jack'] || 'No',
-    colors: rawSpecs['Colors'] || 'Titanium Gray, Black, Green, Violet',
-    launchAnnounced: rawSpecs['Announced'] || 'Official Release',
-    launchStatus: rawSpecs['Status'] || 'Available in Market',
+    display: rawSpecs['Display Type'] || rawSpecs['Display'] || '',
+    displaySize: rawSpecs['Display Size'] || '',
+    displayRes: rawSpecs['Resolution'] || '',
+    displayRefresh: rawSpecs['Refresh Rate'] || '',
+    cameraMain: rawSpecs['Main Camera'] || rawSpecs['Primary'] || '',
+    cameraSelfie: rawSpecs['Selfie Camera'] || rawSpecs['Secondary'] || '',
+    ram: rawSpecs['RAM'] || rawSpecs['Memory'] || '',
+    storage: rawSpecs['Storage'] || rawSpecs['Internal'] || '',
+    battery: rawSpecs['Battery'] || '',
+    charging: rawSpecs['Charging'] || '',
+    processor: rawSpecs['Chipset'] || rawSpecs['Processor'] || '',
+    gpu: rawSpecs['GPU'] || '',
+    os: rawSpecs['OS'] || '',
+    build: rawSpecs['Build'] || '',
+    dimensions: rawSpecs['Dimensions'] || '',
+    weight: rawSpecs['Weight'] || '',
+    sim: rawSpecs['SIM'] || '',
+    connectivity: [rawSpecs['WLAN'], rawSpecs['Bluetooth'], rawSpecs['USB']].filter(Boolean).join(' · '),
+    network: rawSpecs['Technology'] || '',
+    sensors: rawSpecs['Sensors'] || '',
+    sound: rawSpecs['Loudspeaker'] || '',
+    jack35: rawSpecs['3.5mm jack'] || '',
+    colors: rawSpecs['Colors'] || '',
+    launchAnnounced: rawSpecs['Announced'] || '',
+    launchStatus: rawSpecs['Status'] || '',
     priceLocal: localItem.amountFormatted,
     priceUsd: usdItem.amountFormatted,
     globalPrices,
