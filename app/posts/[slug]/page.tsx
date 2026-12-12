@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { jsonLd } from '@/lib/json-ld'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
@@ -322,7 +323,7 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
       {/* JSON-LD Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(schemaData) }}
       />
 
       {post.status !== 'PUBLISHED' && (

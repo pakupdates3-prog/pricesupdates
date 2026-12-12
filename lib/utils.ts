@@ -4,6 +4,7 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { createHash, randomBytes } from 'crypto'
+import sanitizeHtmlLib from 'sanitize-html'
 
 // ---------------------------------------------------------------------------
 // Tailwind helper
@@ -66,14 +67,42 @@ export function formatBytes(bytes: number): string {
 // Sanitization (server-safe, no DOM)
 // ---------------------------------------------------------------------------
 export function sanitizeHtml(html: string): string {
-  // Strip dangerous tags and attributes for server-side safety
-  // Full client-side sanitization uses isomorphic-dompurify in components
-  const allowedTags = /^(p|br|b|i|em|strong|u|s|del|ul|ol|li|blockquote|pre|code|h[1-6]|a|img|figure|figcaption|table|thead|tbody|tr|th|td|span|div|section|article|hr|sub|sup)$/i
-  return html
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/on\w+\s*=\s*["'][^"']*["']/gi, '')
-    .replace(/javascript:/gi, '')
+  // Allow-list sanitizer (sanitize-html): no scripts, iframes, event handlers or javascript: URLs.
+  const safeStyle = [/^(?!.*(url\(|expression|javascript|@import|behavior)).*$/i]
+  const styleProps = [
+    'color', 'background', 'background-color', 'font-size', 'font-weight', 'font-style', 'text-align',
+    'text-decoration', 'line-height', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
+    'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right', 'border', 'border-radius',
+    'border-collapse', 'border-color', 'border-width', 'border-style', 'width', 'max-width', 'height',
+    'display', 'vertical-align', 'white-space', 'list-style',
+  ]
+  return sanitizeHtmlLib(html || '', {
+    allowedTags: [
+      'p', 'br', 'b', 'i', 'em', 'strong', 'u', 's', 'del', 'ins', 'ul', 'ol', 'li', 'blockquote',
+      'pre', 'code', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'img', 'figure', 'figcaption',
+      'table', 'thead', 'tbody', 'tfoot', 'caption', 'colgroup', 'col', 'tr', 'th', 'td', 'span',
+      'div', 'section', 'article', 'aside', 'hr', 'sub', 'sup', 'small', 'mark', 'kbd', 'dl', 'dt',
+      'dd', 'details', 'summary',
+    ],
+    allowedAttributes: {
+      '*': ['class', 'id', 'style', 'title', 'lang', 'dir'],
+      a: ['href', 'target', 'rel', 'name'],
+      img: ['src', 'alt', 'width', 'height', 'loading'],
+      th: ['colspan', 'rowspan', 'scope'],
+      td: ['colspan', 'rowspan'],
+      ol: ['start', 'type'],
+    },
+    allowedStyles: { '*': Object.fromEntries(styleProps.map((p) => [p, safeStyle])) },
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+    allowedSchemesByTag: { img: ['http', 'https'] },
+    allowProtocolRelative: false,
+    transformTags: {
+      a: (tagName: string, attribs: Record<string, string>) => ({
+        tagName,
+        attribs: attribs.target === '_blank' ? { ...attribs, rel: 'noopener noreferrer' } : attribs,
+      }),
+    },
+  })
 }
 
 // ---------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
 import { isCountrySlug, getCountryMetadata } from '@/lib/localization/country-seo'
 import { HomePageView } from '@/components/frontend/home-page-view'
+import { sanitizeHtml } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -144,7 +145,7 @@ export default async function DynamicStaticPage({ params }: PageProps) {
           <h1 className="text-4xl font-extrabold tracking-tight">{page.title}</h1>
           <article
             className="prose dark:prose-invert max-w-none text-sm leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: page.content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(page.content) }}
           />
         </div>
       </main>

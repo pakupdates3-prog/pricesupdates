@@ -15,6 +15,9 @@ const DEFAULT_LANGUAGES = [
 ]
 
 export async function GET() {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     let languages = await prisma.language.findMany({
       orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],

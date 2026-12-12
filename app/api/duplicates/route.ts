@@ -10,6 +10,9 @@ import {
 import { createSlug } from '@/lib/utils'
 
 export async function GET() {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const duplicatePairs = await scanAllDuplicates()
     const passedPairs = await getPassedDuplicatePairs()

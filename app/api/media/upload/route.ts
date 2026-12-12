@@ -5,6 +5,7 @@ import fs from 'fs'
 import path from 'path'
 import axios from 'axios'
 import { optimizeAndConvertToWebp } from '@/lib/media/image-processor'
+import { persistUpload } from '@/lib/media/storage'
 
 export async function POST(req: Request) {
   const __auth = await requireStaff()
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
       })
 
       const filePath = path.join(uploadDir, optimized.filename)
-      fs.writeFileSync(filePath, optimized.buffer)
+      await persistUpload(filePath, optimized.buffer)
 
       const asset = await prisma.mediaAsset.create({
         data: {
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
       })
 
       const filePath = path.join(uploadDir, optimized.filename)
-      fs.writeFileSync(filePath, optimized.buffer)
+      await persistUpload(filePath, optimized.buffer)
 
       const asset = await prisma.mediaAsset.create({
         data: {

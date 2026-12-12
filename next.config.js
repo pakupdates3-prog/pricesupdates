@@ -1,10 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: '**' },
-      { protocol: 'http', hostname: 'localhost' },
-    ],
+    // The built-in image optimizer (/_next/image) is switched off on purpose: Next.js 14 has known
+    // vulnerabilities in it (including remote code execution) and it was open to any https host.
+    // Images are served directly; uploads are already converted to optimised WebP by the CMS.
+    unoptimized: true,
+    remotePatterns: [{ protocol: 'http', hostname: 'localhost' }],
   },
   // Search-engine verification files (google123.html, BingSiteAuth.xml, ...) are managed
   // from Admin > SEO Settings and served by /api/verification-file/[name].

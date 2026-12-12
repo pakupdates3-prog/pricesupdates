@@ -1,8 +1,12 @@
+import { requireAdmin } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { generateToken, isValidEmail } from '@/lib/utils'
 
 export async function GET(req: Request) {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const subscribers = await prisma.subscriber.findMany({
       orderBy: { createdAt: 'desc' },

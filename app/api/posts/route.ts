@@ -1,9 +1,13 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import prisma from '@/lib/db'
 import { createSlug } from '@/lib/utils'
 
 export async function GET(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const { searchParams } = new URL(req.url)
     const status = searchParams.get('status')
@@ -64,6 +68,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const session = await getServerSession()
     const body = await req.json()
@@ -186,6 +193,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const body = await req.json()
     const { ids } = body

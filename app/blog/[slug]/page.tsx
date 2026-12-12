@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { jsonLd } from '@/lib/json-ld'
 import Link from 'next/link'
 import Image from 'next/image'
 import type { Metadata } from 'next'
@@ -93,7 +94,7 @@ export default async function SingleBlogPage({ params, searchParams }: BlogPageP
       {/* JSON-LD Script for Google & Search Crawlers */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(schemaData) }}
       />
 
       <main className="flex-1 container mx-auto max-w-4xl px-4 py-8 sm:px-6">

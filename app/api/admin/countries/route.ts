@@ -45,6 +45,9 @@ const SEEDED_COUNTRIES_DATA: Array<{
 ]
 
 export async function GET() {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const dbCountries = await prisma.country.findMany({
       include: {

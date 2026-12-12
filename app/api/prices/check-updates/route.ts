@@ -112,6 +112,8 @@ export async function POST(req: Request) {
       unchanged,
       suspicious,
       timestamp: new Date().toISOString(),
+      // Prices above are simulated samples until a live price source is connected
+      simulated: true,
     })
   } catch (err: any) {
     console.error('[API Check Updates] Error:', err)

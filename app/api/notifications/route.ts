@@ -3,6 +3,9 @@ import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
 export async function GET() {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const notifications = await prisma.notification.findMany({
       orderBy: { createdAt: 'desc' },

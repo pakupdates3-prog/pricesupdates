@@ -19,6 +19,11 @@ function formatTimestamp(seconds: number): string {
 }
 
 function extractYouTubeId(url: string): string | null {
+  const raw = extractRawYouTubeId(url)
+  return raw && /^[A-Za-z0-9_-]{6,15}$/.test(raw) ? raw : null
+}
+
+function extractRawYouTubeId(url: string): string | null {
   try {
     const parsed = new URL(url.trim())
     if (parsed.hostname.includes('youtu.be')) {

@@ -141,6 +141,19 @@ export default function PriceUpdatesPage() {
         </p>
       </div>
 
+      {/* Honest warning: no live price source is connected yet */}
+      <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+        <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+        <div>
+          <p className="font-semibold text-amber-700 dark:text-amber-400">Demo data — these prices are simulated</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            No live price source (SerpAPI / Brave / retailer feed) is connected yet, so the changes shown here are generated
+            samples, not real market prices. Do not publish an article created from this page until a real source is connected
+            and you have checked the numbers yourself.
+          </p>
+        </div>
+      </div>
+
       {/* Control Selector Card */}
       <Card>
         <CardHeader className="pb-3">

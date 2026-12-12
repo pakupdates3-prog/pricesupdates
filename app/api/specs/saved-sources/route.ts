@@ -7,6 +7,9 @@ import {
 } from '@/lib/research/category-sources'
 
 export async function GET(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const { searchParams } = new URL(req.url)
     const category = searchParams.get('category') || 'mobile-phones'

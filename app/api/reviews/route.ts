@@ -31,6 +31,20 @@ export async function GET(req: Request) {
       },
       orderBy: { createdAt: 'desc' },
       take: 50,
+      select: {
+        id: true,
+        postId: true,
+        productName: true,
+        authorName: true,
+        rating: true,
+        usageDuration: true,
+        pros: true,
+        cons: true,
+        reviewText: true,
+        status: true,
+        hasLinks: true,
+        createdAt: true,
+      },
     })
 
     const totalReviews = reviews.length

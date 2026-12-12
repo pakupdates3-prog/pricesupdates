@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { persistUpload } from '@/lib/media/storage'
 import fs from 'fs'
 import path from 'path'
 import axios from 'axios'
@@ -117,16 +118,16 @@ export async function fetchDevicePhotosAndConvertToWebp(
 
   if (frontBuffer) {
     const webpFront = await sharp(frontBuffer).webp({ quality: 90 }).toBuffer()
-    fs.writeFileSync(frontFilePath, webpFront)
+    await persistUpload(frontFilePath, webpFront)
   }
 
   if (backBuffer) {
     const webpBack = await sharp(backBuffer).webp({ quality: 90 }).toBuffer()
-    fs.writeFileSync(backFilePath, webpBack)
+    await persistUpload(backFilePath, webpBack)
   } else if (frontBuffer) {
     // If back view is not available from seller, generate flipped rear view in WebP
     const flippedBack = await sharp(frontBuffer).flop().webp({ quality: 90 }).toBuffer()
-    fs.writeFileSync(backFilePath, flippedBack)
+    await persistUpload(backFilePath, flippedBack)
   }
 
   return {
@@ -562,7 +563,7 @@ export async function generateProductThumbnail(
     .webp({ quality: 92 })
     .toBuffer()
 
-  fs.writeFileSync(filePath, finalWebpBuffer)
+  await persistUpload(filePath, finalWebpBuffer)
 
   // 5. Create or find database user
   let targetUserId = userId

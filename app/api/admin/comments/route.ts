@@ -1,7 +1,11 @@
+import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
 export async function GET(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const { searchParams } = new URL(req.url)
     const status = searchParams.get('status') || 'ALL'

@@ -1,4 +1,4 @@
-import { requireAdmin } from '@/lib/require-admin'
+import { requireAdmin, requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
@@ -23,6 +23,10 @@ export async function GET(req: Request) {
         ad: placement?.configurations?.[0] || null,
       })
     }
+
+    // Full list (including inactive configurations) is for CMS staff only
+    const __auth = await requireStaff()
+    if (!__auth.ok) return __auth.response
 
     const placements = await prisma.adPlacement.findMany({
       include: {

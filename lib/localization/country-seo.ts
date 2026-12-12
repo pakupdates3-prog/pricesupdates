@@ -16,7 +16,7 @@ export function isCountrySlug(slug: string): boolean {
 
 export function getCountryMetadata(countryCodeOrSlug: string): Metadata {
   const country = findCountryBySlug(countryCodeOrSlug)
-  const appName = process.env.NEXT_PUBLIC_APP_NAME || 'Pricesupdates'
+  const appName = 'Pricesupdates'
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
 
   if (!country) {

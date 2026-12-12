@@ -10,6 +10,9 @@ import {
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
+  const __auth = await requireAdmin()
+  if (!__auth.ok) return __auth.response
+
   try {
     const config = await getYearRolloverConfig()
     const scan = await scanOutdatedYearPosts()

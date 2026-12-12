@@ -49,21 +49,20 @@ export const authOptions: NextAuthOptions = {
           },
         })
 
-        if (!user) {
-          throw new Error('No account found with this email')
+        // Same message for "unknown email" and "wrong password" so attackers cannot discover which
+        // emails have accounts. A dummy hash keeps response time similar when the user does not exist.
+        const DUMMY_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8.2m0k7m1l0m1b6mZpQ0c5Xq9qk5hS'
+        const isValidPassword = await bcrypt.compare(
+          parsed.data.password,
+          user?.passwordHash ?? DUMMY_HASH
+        )
+
+        if (!user || !isValidPassword) {
+          throw new Error('Invalid email or password')
         }
 
         if (!user.isActive) {
           throw new Error('This account has been disabled')
-        }
-
-        const isValidPassword = await bcrypt.compare(
-          parsed.data.password,
-          user.passwordHash
-        )
-
-        if (!isValidPassword) {
-          throw new Error('Incorrect password')
         }
 
         // Update last login

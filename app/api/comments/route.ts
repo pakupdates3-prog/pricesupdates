@@ -106,11 +106,17 @@ export async function GET(req: Request) {
         hasLinks: true,
         createdAt: true,
         updatedAt: true,
-        editToken: true, // Needed by client to match with stored editToken for edit button
+        editToken: true,
       },
     })
 
-    return NextResponse.json({ success: true, comments })
+    // Never reveal other people's edit tokens: only echo a token back when the visitor already holds it
+    const safeComments = comments.map((c) => ({
+      ...c,
+      editToken: c.editToken && editTokens.includes(c.editToken) ? c.editToken : null,
+    }))
+
+    return NextResponse.json({ success: true, comments: safeComments })
   } catch (err: any) {
     console.error('[API /api/comments GET] Error:', err)
     return NextResponse.json({ error: err.message || 'Failed to fetch comments.' }, { status: 500 })

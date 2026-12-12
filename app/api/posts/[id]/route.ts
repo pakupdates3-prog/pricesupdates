@@ -7,6 +7,9 @@ export async function GET(
   req: Request,
   { params }: { params: { id: string } }
 ) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const post = await prisma.post.findUnique({
       where: { id: params.id },

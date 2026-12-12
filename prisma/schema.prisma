@@ -449,6 +449,18 @@ model PostTag {
   @@map("post_tags")
 }
 
+/// Uploaded image bytes, kept in the database so uploads survive redeploys.
+model MediaBlob {
+  id        String   @id @default(cuid())
+  path      String   @unique @db.VarChar(255)
+  mimeType  String   @map("mime_type") @db.VarChar(100)
+  data      Bytes    @db.LongBlob
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("media_blobs")
+}
+
 model MediaAsset {
   id           String   @id @default(cuid())
   filename     String

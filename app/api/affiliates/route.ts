@@ -1,8 +1,11 @@
-import { requireAdmin } from '@/lib/require-admin'
+import { requireAdmin, requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 
 export async function GET() {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
   try {
     const settings = await prisma.setting.findMany({
       where: { group: 'affiliate' },

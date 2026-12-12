@@ -9,8 +9,64 @@ const AUTH_ROUTES = /^\/admin\/(login|forgot-password|reset-password)/
 /** API routes that are public */
 const PUBLIC_API_ROUTES = /^\/api\/(auth|public|sitemap|robots)/
 
+/**
+ * Simple per-IP rate limiting for abuse-prone public endpoints (login, subscribe, comments, ...).
+ * In-memory: enough for a single Node process; Cloudflare rate-limiting rules can add a second layer.
+ */
+const RATE_RULES: { re: RegExp; limit: number; windowMs: number; key: string }[] = [
+  { re: /^\/api\/auth\/callback\/credentials$/, limit: 10, windowMs: 15 * 60_000, key: 'login' },
+  { re: /^\/api\/subscribers$/, limit: 5, windowMs: 60 * 60_000, key: 'subscribe' },
+  { re: /^\/api\/comments$/, limit: 10, windowMs: 60 * 60_000, key: 'comment' },
+  { re: /^\/api\/reviews$/, limit: 5, windowMs: 60 * 60_000, key: 'review' },
+  { re: /^\/api\/tools\/transcript$/, limit: 20, windowMs: 60 * 60_000, key: 'transcript' },
+  { re: /^\/api\/geo\/detect$/, limit: 30, windowMs: 10 * 60_000, key: 'geo' },
+]
+const rateBuckets = new Map<string, { count: number; reset: number }>()
+
+function clientIp(request: NextRequest): string {
+  return (
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-real-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    ''
+  )
+}
+
+/** Returns a 429 response when the caller is over the limit, otherwise null. */
+function rateLimit(request: NextRequest, pathname: string): NextResponse | null {
+  if (request.method !== 'POST') return null
+  const rule = RATE_RULES.find((r) => r.re.test(pathname))
+  if (!rule) return null
+  const ip = clientIp(request)
+  if (!ip) return null // cannot identify the caller: do not risk locking everyone out
+
+  const now = Date.now()
+  if (rateBuckets.size > 5000) {
+    rateBuckets.forEach((v, k) => {
+      if (v.reset < now) rateBuckets.delete(k)
+    })
+  }
+  const id = rule.key + ':' + ip
+  const bucket = rateBuckets.get(id)
+  if (!bucket || bucket.reset < now) {
+    rateBuckets.set(id, { count: 1, reset: now + rule.windowMs })
+    return null
+  }
+  bucket.count++
+  if (bucket.count > rule.limit) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please try again later.' },
+      { status: 429, headers: { 'Retry-After': String(Math.ceil((bucket.reset - now) / 1000)) } }
+    )
+  }
+  return null
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  const limited = rateLimit(request, pathname)
+  if (limited) return limited
 
   // Skip public API routes
   if (PUBLIC_API_ROUTES.test(pathname)) {
