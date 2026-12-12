@@ -79,6 +79,19 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn, estimateReadingTime } from '@/lib/utils'
 
+/**
+ * Articles generated from category templates (and pasted designed pages) contain
+ * <style> blocks, <section>/<div class="..."> wrappers and inline styles. The visual
+ * (Tiptap) editor cannot represent these and silently deletes them, which destroys the
+ * layout on save. Such content is edited in the HTML editor with a safe live preview.
+ */
+export function hasDesignedLayout(html: string): boolean {
+  if (!html) return false
+  return /<style[\s>]|<(section|article|aside|figure|iframe|svg|form)[\s>]|<div[^>]*\b(class|style)\s*=/i.test(html)
+}
+
+type ViewMode = 'visual' | 'code' | 'preview'
+
 interface TiptapEditorProps {
   value: string
   onChange: (content: string) => void
@@ -92,7 +105,16 @@ export function TiptapEditor({
   placeholder = 'Write your article, review, or price intelligence guide here…',
   className,
 }: TiptapEditorProps) {
-  const [viewMode, setViewMode] = React.useState<'visual' | 'code'>('visual')
+  const [viewMode, setViewMode] = React.useState<ViewMode>('visual')
+  // Once content is a designed layout it stays protected for this editing session
+  const [designed, setDesigned] = React.useState(false)
+  React.useEffect(() => {
+    if (!designed && hasDesignedLayout(value)) {
+      setDesigned(true)
+      setCodeValue(value)
+      setViewMode('preview')
+    }
+  }, [value, designed])
   const [codeValue, setCodeValue] = React.useState(value || '')
   const [isFullscreen, setIsFullscreen] = React.useState(false)
 
@@ -160,20 +182,26 @@ export function TiptapEditor({
 
   // Synchronize when value changes externally
   React.useEffect(() => {
+    if (designed) return
     if (editor && value !== editor.getHTML()) {
       editor.commands.setContent(value)
       setCodeValue(value)
     }
-  }, [value, editor])
+  }, [value, editor, designed])
 
   // Handle switching between Visual and Code mode
-  const handleToggleMode = (mode: 'visual' | 'code') => {
+  const handleToggleMode = (mode: ViewMode) => {
+    if (mode === 'visual' && designed) return
+    if (mode === 'preview') {
+      setViewMode('preview')
+      return
+    }
     if (mode === 'visual' && viewMode === 'code') {
       if (editor) {
         editor.commands.setContent(codeValue)
         onChange(codeValue)
       }
-    } else if (mode === 'code' && viewMode === 'visual') {
+    } else if (mode === 'code' && viewMode === 'visual' && !designed) {
       if (editor) {
         setCodeValue(editor.getHTML())
       }
@@ -333,7 +361,9 @@ export function TiptapEditor({
   }
 
   // Stats calculation
-  const textContent = editor.getText()
+  const textContent = designed
+    ? codeValue.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ')
+    : editor.getText()
   const wordCount = textContent.trim().split(/\s+/).filter(Boolean).length
   const charCount = textContent.length
   const readingTime = estimateReadingTime(textContent)
@@ -363,7 +393,10 @@ export function TiptapEditor({
           <button
             type="button"
             onClick={() => handleToggleMode('visual')}
+            disabled={designed}
+            title={designed ? 'Is article ka designed layout hai. Visual editor isay kharab kar dega, isliye HTML editor use karein.' : undefined}
             className={cn(
+              designed && 'opacity-40 cursor-not-allowed',
               'flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
               viewMode === 'visual'
                 ? 'bg-background text-primary shadow-sm border border-border/80'
@@ -373,6 +406,22 @@ export function TiptapEditor({
             <Eye className="h-3.5 w-3.5" />
             <span>Visual WYSIWYG</span>
           </button>
+
+          {designed && (
+            <button
+              type="button"
+              onClick={() => handleToggleMode('preview')}
+              className={cn(
+                'flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
+                viewMode === 'preview'
+                  ? 'bg-background text-primary shadow-sm border border-border/80'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+              )}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>Live Preview</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -939,7 +988,21 @@ export function TiptapEditor({
 
       {/* Editor Content Area: Either Visual or Raw Code */}
       <div className={cn('relative flex-1', isFullscreen && 'overflow-y-auto')}>
-        {viewMode === 'visual' ? (
+        {designed && (
+          <div className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/30">
+            <strong>Designed layout article:</strong> is article mein cards, tables aur styling hai, jo Visual editor
+            support nahi karta (wo isay mita deta hai). Is liye yahan <strong>Live Preview</strong> mein dekhein aur
+            <strong> Code / HTML Editor</strong> mein text ya numbers badlein. Layout bilkul safe rahega.
+          </div>
+        )}
+        {viewMode === 'preview' ? (
+          <iframe
+            title="Article preview"
+            sandbox=""
+            srcDoc={`<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}</style></head><body>${codeValue}</body></html>`}
+            className="block w-full h-[70vh] min-h-[420px] bg-white border-0"
+          />
+        ) : viewMode === 'visual' ? (
           <EditorContent editor={editor} className="min-h-[420px]" />
         ) : (
           <div className="relative min-h-[420px] bg-slate-950 p-4 text-slate-100 font-mono text-sm">
@@ -967,7 +1030,7 @@ export function TiptapEditor({
         </div>
         <div className="flex items-center space-x-2">
           <span className="text-[11px] text-muted-foreground/80">
-            Mode: <strong>{viewMode === 'visual' ? 'Visual WYSIWYG' : 'Raw HTML Code'}</strong>
+            Mode: <strong>{viewMode === 'visual' ? 'Visual WYSIWYG' : viewMode === 'preview' ? 'Live Preview (read only)' : 'Raw HTML Code'}</strong>
           </span>
         </div>
       </div>
