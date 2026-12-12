@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   },
 }
 
-export const revalidate = 60 // Revalidate every minute
+export const dynamic = 'force-dynamic' // render at request time (DB not reachable during build)
 
 export default async function BlogIndexPage() {
   // Fetch posts either in a category named 'Blog' or all recent posts for general updates

@@ -8,3 +8,6 @@ _backups/
 scratch/
 .vercel
 npm-debug.log*
+
+*.env
+deploy-secrets.env
