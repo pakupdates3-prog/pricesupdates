@@ -210,7 +210,7 @@ export function TiptapEditor({
         const probe = editor.getHTML()
         editor.commands.setContent(codeValue)
         const missing = lostTags(codeValue, editor.getHTML())
-        if (missing.length > 0 && !window.confirm('Visual editor in tags ko hata dega: ' + missing.join(', ') + '. Phir bhi Visual mode mein jayen? (Cancel = HTML mode mein rahein)')) {
+        if (missing.length > 0 && !window.confirm('The Visual editor will remove these tags: ' + missing.join(', ') + '. Switch to Visual mode anyway? (Cancel = stay in HTML mode)\n\nVisual editor in tags ko hata dega. Phir bhi Visual mode mein jayen? (Cancel = HTML mode mein rahein)')) {
           editor.commands.setContent(probe)
           return
         }
@@ -410,7 +410,7 @@ export function TiptapEditor({
             type="button"
             onClick={() => handleToggleMode('visual')}
             disabled={designed}
-            title={designed ? 'Is article ke kuch tags Visual editor support nahi karta, isliye HTML editor use karein.' : undefined}
+            title={designed ? 'The Visual editor cannot keep some tags of this article, so use the HTML editor. / Is article ke kuch tags Visual editor support nahi karta, isliye HTML editor use karein.' : undefined}
             className={cn(
               designed && 'opacity-40 cursor-not-allowed',
               'flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
@@ -1006,9 +1006,15 @@ export function TiptapEditor({
       <div className={cn('relative flex-1', isFullscreen && 'overflow-y-auto')}>
         {designed && (
           <div className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/30">
-            <strong>Protected article:</strong> is article mein ye tags hain ({lost.join(', ')}) jo Visual editor support nahi
-            karta, wo inhe mita deta. Is liye yahan <strong>Live Preview</strong> mein dekhein aur
-            <strong> Code / HTML Editor</strong> mein text ya numbers badlein. Layout bilkul safe rahega.
+            <strong>Protected article:</strong> this article contains tags ({lost.join(', ')}) that the Visual editor
+            cannot keep and would delete. View it in <strong>Live Preview</strong> and change text or numbers in the
+            <strong> Code / HTML Editor</strong>. The layout stays safe.
+            <br />
+            <em>
+              Is article mein ye tags hain ({lost.join(', ')}) jo Visual editor support nahi karta, wo inhe mita deta.
+              Is liye <strong>Live Preview</strong> mein dekhein aur <strong>Code / HTML Editor</strong> mein text ya
+              numbers badlein. Layout bilkul safe rahega.
+            </em>
           </div>
         )}
         {viewMode === 'preview' ? (

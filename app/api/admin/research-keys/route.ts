@@ -18,11 +18,11 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}))
   const key = String(body.key || '').trim()
   if (key.length < 16 || key.length > 200 || /\s/.test(key)) {
-    return NextResponse.json({ error: 'That does not look like a Serper API key.' }, { status: 400 })
+    return NextResponse.json({ error: 'That does not look like a Serper API key. / Ye Serper ki key nahi lagti.' }, { status: 400 })
   }
   const check = await verifySerperKey(key)
   if (!check.ok) {
-    return NextResponse.json({ error: check.reason || 'The key could not be verified.' }, { status: 400 })
+    return NextResponse.json({ error: (check.reason || 'The key could not be verified.') + ' / Key verify nahi ho saki.' }, { status: 400 })
   }
   await addKey(String(body.label || ''), key)
   return NextResponse.json({ success: true, ...(await listKeys()) })

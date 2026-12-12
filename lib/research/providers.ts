@@ -60,7 +60,7 @@ export class SerperProvider implements ResearchProvider {
   async search(query: string, options: SearchOptions = {}): Promise<SearchResult[]> {
     const keys = await getUsableKeys()
     if (keys.length === 0) {
-      throw new Error('No search API key is available. Add a Serper key in Admin > Search API Keys.')
+      throw new Error('No search API key is available. Add a Serper key in Admin > Search API Keys. / Koi search key maujood nahi, Serper key add karein.')
     }
     for (const k of keys) {
       const res = await this.call(k.key, query, options, Math.min(options.maxResults || 10, 40))
@@ -86,7 +86,7 @@ export class SerperProvider implements ResearchProvider {
       if (res.status === 429) continue // too many requests right now: try the next key, do not disable this one
       throw new Error('Serper search failed (HTTP ' + res.status + ').')
     }
-    throw new Error('All Serper keys are out of credits or invalid. Add a new key in Admin > Search API Keys.')
+    throw new Error('All Serper keys are out of credits or invalid. Add a new key in Admin > Search API Keys. / Saari Serper keys khatam ya ghalat hain, nayi key add karein.')
   }
 }
 
@@ -98,8 +98,8 @@ export async function verifySerperKey(key: string): Promise<{ ok: boolean; reaso
     { headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' }, timeout: 15000, validateStatus: () => true }
   )
   if (res.status === 200) return { ok: true }
-  if (res.status === 401 || res.status === 403) return { ok: false, reason: 'Serper rejected this key.' }
-  if (res.status === 402 || res.status === 400) return { ok: false, reason: 'This key has no credits left.' }
+  if (res.status === 401 || res.status === 403) return { ok: false, reason: 'Serper rejected this key. / Serper ne ye key qabool nahi ki.' }
+  if (res.status === 402 || res.status === 400) return { ok: false, reason: 'This key has no credits left. / Is key ke credits khatam hain.' }
   return { ok: false, reason: 'Serper answered HTTP ' + res.status + '.' }
 }
 
