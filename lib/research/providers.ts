@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getUsableKeys, recordUse, markExhausted } from './api-keys'
 
 export interface SearchResult {
   title: string
@@ -42,27 +43,64 @@ function hostOf(url: string): string {
   }
 }
 
-/** Google results through Serper.dev (cheap, free tier available). */
+/** Google results through Serper.dev. Uses the keys from the admin panel, next key when one runs out. */
 export class SerperProvider implements ResearchProvider {
   name = 'serper'
 
-  async search(query: string, options: SearchOptions = {}): Promise<SearchResult[]> {
-    const apiKey = process.env.SERPER_API_KEY
-    if (!apiKey) throw new Error('SERPER_API_KEY is not configured.')
+  /** One request with one key. */
+  private async call(key: string, query: string, options: SearchOptions, num: number) {
     const gl = countryToCode(options.country)
-    const res = await axios.post(
+    return axios.post(
       'https://google.serper.dev/search',
-      { q: query, num: Math.min(options.maxResults || 10, 40), ...(gl ? { gl } : {}), ...(options.language ? { hl: options.language } : {}) },
-      { headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' }, timeout: 20000 }
+      { q: query, num, ...(gl ? { gl } : {}), ...(options.language ? { hl: options.language } : {}) },
+      { headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' }, timeout: 20000, validateStatus: () => true }
     )
-    return (res.data?.organic || []).map((item: any, idx: number) => ({
-      title: item.title || '',
-      url: item.link || '',
-      snippet: item.snippet || '',
-      domain: hostOf(item.link || ''),
-      position: item.position || idx + 1,
-    }))
   }
+
+  async search(query: string, options: SearchOptions = {}): Promise<SearchResult[]> {
+    const keys = await getUsableKeys()
+    if (keys.length === 0) {
+      throw new Error('No search API key is available. Add a Serper key in Admin > Search API Keys.')
+    }
+    for (const k of keys) {
+      const res = await this.call(k.key, query, options, Math.min(options.maxResults || 10, 40))
+      if (res.status === 200) {
+        await recordUse(k.id)
+        return (res.data?.organic || []).map((item: any, idx: number) => ({
+          title: item.title || '',
+          url: item.link || '',
+          snippet: item.snippet || '',
+          domain: hostOf(item.link || ''),
+          position: item.position || idx + 1,
+        }))
+      }
+      const msg = JSON.stringify(res.data || '').toLowerCase()
+      if (res.status === 401 || res.status === 403) {
+        await markExhausted(k.id, 'Key rejected (invalid)')
+        continue
+      }
+      if (res.status === 402 || (res.status === 400 && /credit|quota|limit/.test(msg))) {
+        await markExhausted(k.id, 'Out of credits')
+        continue
+      }
+      if (res.status === 429) continue // too many requests right now: try the next key, do not disable this one
+      throw new Error('Serper search failed (HTTP ' + res.status + ').')
+    }
+    throw new Error('All Serper keys are out of credits or invalid. Add a new key in Admin > Search API Keys.')
+  }
+}
+
+/** Checks a key with a 1-result search (costs 1 credit). */
+export async function verifySerperKey(key: string): Promise<{ ok: boolean; reason?: string }> {
+  const res = await axios.post(
+    'https://google.serper.dev/search',
+    { q: 'test', num: 1 },
+    { headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' }, timeout: 15000, validateStatus: () => true }
+  )
+  if (res.status === 200) return { ok: true }
+  if (res.status === 401 || res.status === 403) return { ok: false, reason: 'Serper rejected this key.' }
+  if (res.status === 402 || res.status === 400) return { ok: false, reason: 'This key has no credits left.' }
+  return { ok: false, reason: 'Serper answered HTTP ' + res.status + '.' }
 }
 
 export class SerpApiProvider implements ResearchProvider {
@@ -263,14 +301,15 @@ export class StubProvider implements ResearchProvider {
  * RESEARCH_PROVIDER=stub is set on purpose; otherwise a missing key is an error
  * (so fake competitor links can never end up in a published article).
  */
-export function getResearchProvider(): ResearchProvider {
+export async function getResearchProvider(): Promise<ResearchProvider> {
   const wanted = (process.env.RESEARCH_PROVIDER || 'auto').toLowerCase()
 
-  if (wanted === 'stub') return new StubProvider()
+  // the fake provider is for local testing only: on the live server it is ignored
+  if (wanted === 'stub' && process.env.NODE_ENV !== 'production') return new StubProvider()
   if (wanted === 'jina') return new JinaProvider()
 
   const has = {
-    serper: !!process.env.SERPER_API_KEY,
+    serper: (await getUsableKeys()).length > 0,
     serpapi: !!process.env.SERPAPI_KEY,
     brave: !!process.env.BRAVE_API_KEY,
   }

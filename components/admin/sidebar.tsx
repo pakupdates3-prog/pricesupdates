@@ -44,6 +44,7 @@ import {
   CopyCheck,
   CalendarClock,
   Wrench,
+  KeyRound,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -94,6 +95,7 @@ const navSections: NavSection[] = [
       { label: 'AI Content Generator', href: '/admin/ai-generator', icon: Sparkles, badge: 'AI' },
       { label: 'Price Research', href: '/admin/price-research', icon: Search },
       { label: 'Price Updates', href: '/admin/price-updates', icon: RefreshCw },
+      { label: 'Search API Keys', href: '/admin/research-keys', icon: KeyRound },
     ],
   },
   {

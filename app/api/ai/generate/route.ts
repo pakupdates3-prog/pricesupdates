@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     }
 
     // Step 1: Run Search Research
-    const provider = getResearchProvider()
+    const provider = await getResearchProvider()
     const searchQuery = `${topic} price in ${country} specs`
     const searchResults = await provider.search(searchQuery, {
       country,

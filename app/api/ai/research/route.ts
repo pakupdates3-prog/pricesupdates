@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     // 1. Google results for the topic itself (top 10 / top 20)
     let provider
     try {
-      provider = getResearchProvider()
+      provider = await getResearchProvider()
     } catch (e: any) {
       return NextResponse.json({ error: e.message }, { status: 503 })
     }
