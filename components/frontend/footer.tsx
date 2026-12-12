@@ -2,7 +2,8 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Sparkles, Send, CheckCircle2 } from 'lucide-react'
+import { Send, CheckCircle2 } from 'lucide-react'
+import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
@@ -72,10 +73,7 @@ export function FrontendFooter() {
                 />
               ) : (
                 <>
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
-                  <span className="font-bold text-foreground text-base">PriceIQ</span>
+                  <Logo size={32} textClassName="text-base" />
                 </>
               )}
             </Link>

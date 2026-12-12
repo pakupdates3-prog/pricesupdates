@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { signOut } from 'next-auth/react'
+import { Logo, LogoMark } from '@/components/brand/logo'
 import {
   LayoutDashboard,
   FileText,
@@ -189,14 +190,10 @@ export function AdminSidebar({ user }: AdminSidebarProps) {
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between px-4 border-b border-slate-800">
         <Link href="/admin" className="flex items-center space-x-3 overflow-hidden">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-500/20">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          {!collapsed && (
-            <div className="flex flex-col">
-              <span className="font-bold tracking-tight text-white text-base">PriceIQ</span>
-              <span className="text-[10px] text-blue-400 font-medium tracking-wide uppercase">CMS & Intelligence</span>
-            </div>
+          {collapsed ? (
+            <LogoMark size={40} />
+          ) : (
+            <Logo size={40} variant="dark" textClassName="text-base" tagline="CMS & Intelligence" />
           )}
         </Link>
         <button

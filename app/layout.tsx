@@ -9,7 +9,7 @@ import prisma from '@/lib/db'
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' })
 
 export async function generateMetadata(): Promise<Metadata> {
-  let faviconUrl = '/favicon.ico'
+  let faviconUrl = '/logo-icon.svg'
   try {
     const fav = await prisma.setting.findUnique({ where: { key: 'site_favicon' } })
     if (fav?.value) faviconUrl = fav.value
@@ -48,7 +48,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  let faviconUrl = '/favicon.ico'
+  let faviconUrl = '/logo-icon.svg'
   try {
     const fav = await prisma.setting.findUnique({ where: { key: 'site_favicon' } })
     if (fav?.value) faviconUrl = fav.value

@@ -3,7 +3,8 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
-import { Sparkles, Search, Globe, Palette, Menu, X } from 'lucide-react'
+import { Search, Globe, Palette, Menu, X } from 'lucide-react'
+import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -142,15 +143,7 @@ export function FrontendHeader() {
             />
           ) : (
             <>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-extrabold tracking-tight text-lg leading-none">PriceIQ</span>
-                <span className="text-[10px] text-muted-foreground font-medium tracking-wide">
-                  Global Price Intelligence
-                </span>
-              </div>
+              <Logo size={38} tagline="Global Price Intelligence" />
             </>
           )}
         </Link>
