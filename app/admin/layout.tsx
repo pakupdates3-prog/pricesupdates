@@ -2,6 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { AdminSidebar } from '@/components/admin/sidebar'
 import { AdminHeader } from '@/components/admin/header'
+import { Bilingual } from '@/components/admin/bilingual'
 
 export default async function AdminLayout({
   children,
@@ -12,11 +13,17 @@ export default async function AdminLayout({
 
   // If no session (e.g. on /admin/login or auth pages), render children directly without admin shell
   if (!session) {
-    return <>{children}</>
+    return (
+      <>
+        {children}
+        <Bilingual />
+      </>
+    )
   }
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
+      <Bilingual />
       {/* Sidebar */}
       <AdminSidebar user={session.user as any} />
 
