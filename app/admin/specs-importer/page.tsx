@@ -58,6 +58,17 @@ function deviceType(name: string): string {
   return 'phone'
 }
 
+interface SavedList {
+  key: string
+  category: string
+  url: string
+  total: number
+  done: number
+  savedAt: string
+}
+const QUEUE_PREFIX = 'specs-queue:v1:'
+const LIST_PAGE_SIZE = 50
+
 export default function SpecsImporterPage() {
   const { toast } = useToast()
   const searchParams = useSearchParams()
@@ -81,11 +92,18 @@ export default function SpecsImporterPage() {
   const [bulkSources, setBulkSources] = React.useState<string[]>([])
   const [scanning, setScanning] = React.useState(false)
   const [devices, setDevices] = React.useState<DiscoveredDevice[]>([])
-  const [scanPages, setScanPages] = React.useState(1)
+  const [scanPages, setScanPages] = React.useState(0) // 0 = every page of the listing
   const [typeFilter, setTypeFilter] = React.useState<string>('all')
+  const [listPage, setListPage] = React.useState(1)
+  React.useEffect(() => setListPage(1), [typeFilter])
   const visibleDevices = React.useMemo(
     () => (typeFilter === 'all' ? devices : devices.filter((d) => deviceType(d.name) === typeFilter)),
     [devices, typeFilter]
+  )
+  const pageCount = Math.max(1, Math.ceil(visibleDevices.length / LIST_PAGE_SIZE))
+  const pageDevices = React.useMemo(
+    () => visibleDevices.slice((listPage - 1) * LIST_PAGE_SIZE, listPage * LIST_PAGE_SIZE),
+    [visibleDevices, listPage]
   )
   const typeCounts = React.useMemo(() => {
     const c: Record<string, number> = {}
@@ -93,18 +111,22 @@ export default function SpecsImporterPage() {
     return c
   }, [devices])
   const [selectedUrls, setSelectedUrls] = React.useState<Set<string>>(new Set())
+  const pendingSelected = React.useMemo(
+    () => devices.filter((d) => selectedUrls.has(d.url) && d.status !== 'SUCCESS' && d.status !== 'DUPLICATE').length,
+    [devices, selectedUrls]
+  )
   const [bulkImporting, setBulkImporting] = React.useState(false)
   const [bulkProgress, setBulkProgress] = React.useState(0)
   const [bulkCurrentIndex, setBulkCurrentIndex] = React.useState(0)
   const [bulkLogs, setBulkLogs] = React.useState<string[]>([])
-  const [batchSize, setBatchSize] = React.useState(100)
-  const [batchPaused, setBatchPaused] = React.useState(false)
-  const batchResolver = React.useRef<((go: boolean) => void) | null>(null)
-  const waitForNextBatch = () =>
-    new Promise<boolean>((resolve) => {
-      batchResolver.current = resolve
-      setBatchPaused(true)
-    })
+  const [batchSize, setBatchSize] = React.useState(50)
+  const [autoContinue, setAutoContinue] = React.useState(false)
+  const [intervalMin, setIntervalMin] = React.useState(3)
+  const [nextRunIn, setNextRunIn] = React.useState(0)
+  const cancelRef = React.useRef(false)
+  const stopScanRef = React.useRef(false)
+  const [scanInfo, setScanInfo] = React.useState('')
+  const [savedLists, setSavedLists] = React.useState<SavedList[]>([])
 
   // Automatically fetch exact deep category catalog sources whenever bulkCategory changes
   React.useEffect(() => {
@@ -283,52 +305,128 @@ export default function SpecsImporterPage() {
     }
   }
 
-  // Handler: Scan Category URL
+  // Saved lists (kept in this browser, so a long category is fetched once and finished later)
+  const queueKey = (cat: string, url: string) => QUEUE_PREFIX + cat + '|' + url.trim()
+  const refreshSavedLists = React.useCallback(() => {
+    const out: SavedList[] = []
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || ''
+        if (!k.startsWith(QUEUE_PREFIX)) continue
+        const v = JSON.parse(localStorage.getItem(k) || 'null')
+        if (!v || !Array.isArray(v.devices)) continue
+        out.push({
+          key: k,
+          category: v.category,
+          url: v.url,
+          total: v.devices.length,
+          done: v.devices.filter((d: any) => d.status === 'SUCCESS' || d.status === 'DUPLICATE').length,
+          savedAt: v.savedAt,
+        })
+      }
+    } catch {}
+    setSavedLists(out.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt))))
+  }, [])
+
+  React.useEffect(() => {
+    refreshSavedLists()
+  }, [refreshSavedLists])
+
+  // keep the list saved while it changes
+  React.useEffect(() => {
+    if (devices.length === 0 || !categoryUrl.trim()) return
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          queueKey(bulkCategory, categoryUrl),
+          JSON.stringify({
+            category: bulkCategory,
+            url: categoryUrl.trim(),
+            savedAt: new Date().toISOString(),
+            devices: devices.map((d) => ({ name: d.name, url: d.url, imageUrl: d.imageUrl, status: d.status === 'PROCESSING' ? 'IDLE' : d.status })),
+          })
+        )
+        refreshSavedLists()
+      } catch {}
+    }, 800)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [devices])
+
+  const resumeSavedList = (k: string) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(k) || 'null')
+      if (!v) return
+      setBulkCategory(v.category)
+      setCategoryUrl(v.url)
+      const list: DiscoveredDevice[] = v.devices.map((d: any) => ({ ...d, status: d.status || 'IDLE' }))
+      setDevices(list)
+      setTypeFilter('all')
+      setListPage(1)
+      setSelectedUrls(new Set(list.filter((d) => d.status !== 'SUCCESS' && d.status !== 'DUPLICATE').map((d) => d.url)))
+    } catch {}
+  }
+
+  const deleteSavedList = (k: string) => {
+    localStorage.removeItem(k)
+    refreshSavedLists()
+  }
+
+  // Handler: Scan Category URL: every page of the listing, a few pages per request
   const handleScanCategory = async () => {
     if (!categoryUrl.trim()) {
-      toast({
-        title: 'Category URL Required',
-        description: 'Please enter a brand or category URL.',
-        variant: 'warning',
-      })
+      toast({ title: 'Category URL Required', description: 'Please enter a brand or category URL.', variant: 'warning' })
       return
     }
-
+    setScanning(true)
+    stopScanRef.current = false
+    const known = new Map<string, DiscoveredDevice>(devices.map((d) => [d.url, d]))
+    const collected: DiscoveredDevice[] = []
+    const seen = new Set<string>()
+    const pageCap = scanPages === 0 ? 100 : scanPages
+    let pagesDone = 0
+    let url = categoryUrl.trim()
     try {
-      setScanning(true)
-      const res = await fetch('/api/specs/fetch-category', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ categoryUrl: categoryUrl.trim(), category: bulkCategory, maxPages: scanPages }),
-      })
-
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to scan category')
-
-      const discovered: DiscoveredDevice[] = data.devices.map((d: any) => ({
-        ...d,
-        status: 'IDLE',
-      }))
-
-      setDevices(discovered)
+      while (url && pagesDone < pageCap) {
+        const chunk = Math.min(5, pageCap - pagesDone)
+        setScanInfo(`Reading pages ${pagesDone + 1}-${pagesDone + chunk}… ${collected.length} items found so far`)
+        const res = await fetch('/api/specs/fetch-category', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ categoryUrl: url, category: bulkCategory, maxPages: chunk }),
+        })
+        const data = await res.json()
+        if (!res.ok) {
+          if (collected.length === 0) throw new Error(data.error || 'Failed to scan category')
+          break // later pages failed: keep what we already have
+        }
+        let added = 0
+        for (const d of data.devices as any[]) {
+          if (seen.has(d.url)) continue
+          seen.add(d.url)
+          const old = known.get(d.url)
+          collected.push({ ...d, status: old?.status && old.status !== 'PROCESSING' ? old.status : 'IDLE' })
+          added++
+        }
+        setDevices([...collected])
+        pagesDone += chunk
+        if (added === 0 || !data.nextUrl || stopScanRef.current) break
+        url = data.nextUrl
+        await new Promise((r) => setTimeout(r, 500))
+      }
       setTypeFilter('all')
-      // Auto-select first 15 devices by default
-      const defaultSet = new Set(discovered.slice(0, 15).map((d) => d.url))
-      setSelectedUrls(defaultSet)
-
+      setListPage(1)
+      setSelectedUrls(new Set(collected.filter((d) => d.status !== 'SUCCESS' && d.status !== 'DUPLICATE').map((d) => d.url)))
       toast({
         title: 'Category Scanned',
-        description: `Found ${discovered.length} device models in category.`,
+        description: `Found ${collected.length} items in total (${pagesDone} page(s)). Nothing is lost: the list is saved and you can import 50 at a time.`,
         variant: 'success',
       })
     } catch (err: any) {
-      toast({
-        title: 'Scan Error',
-        description: err.message,
-        variant: 'destructive',
-      })
+      toast({ title: 'Scan Error', description: err.message, variant: 'destructive' })
     } finally {
       setScanning(false)
+      setScanInfo('')
     }
   }
 
@@ -345,113 +443,93 @@ export default function SpecsImporterPage() {
     setSelectedUrls(next)
   }
 
-  // Handler: Run Bulk Import
+  // Handler: Run Bulk Import: only `batchSize` items per batch (as Draft); the rest stay in the list.
   const handleRunBulkImport = async () => {
-    // already imported / already existing models are skipped, so restarting simply continues where it stopped
-    const selectedList = devices.filter(
-      (d) => selectedUrls.has(d.url) && d.status !== 'SUCCESS' && d.status !== 'DUPLICATE'
-    )
-    if (selectedList.length === 0) {
-      toast({
-        title: 'No Devices Selected',
-        description: 'Please tick at least one mobile model to import.',
-        variant: 'warning',
-      })
+    const queue = devices.filter((d) => selectedUrls.has(d.url) && d.status !== 'SUCCESS' && d.status !== 'DUPLICATE')
+    if (queue.length === 0) {
+      toast({ title: 'Nothing to import', description: 'No pending items are selected.', variant: 'warning' })
       return
     }
-
+    cancelRef.current = false
     setBulkImporting(true)
     setBulkProgress(0)
     setBulkCurrentIndex(0)
-    setBulkLogs([`Starting bulk import for ${selectedList.length} device models into Draft...`])
+    setBulkLogs([`Pending: ${queue.length}. Importing ${Math.min(batchSize, queue.length)} now as Draft.`])
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    let stopped = false
+    let doneTotal = 0
 
-    let stoppedByUser = false
-    for (let i = 0; i < selectedList.length; i++) {
-      if (batchSize > 0 && i > 0 && i % batchSize === 0) {
-        setBulkLogs((prev) => [
-          `⏸ Batch of ${batchSize} finished (${i}/${selectedList.length}). Check the drafts, then continue with the next batch.`,
-          ...prev.slice(0, 40),
-        ])
-        const go = await waitForNextBatch()
-        setBatchPaused(false)
-        if (!go) {
-          stoppedByUser = true
+    for (let start = 0; start < queue.length && !stopped; start += batchSize) {
+      const batch = queue.slice(start, start + batchSize)
+      for (let i = 0; i < batch.length; i++) {
+        if (cancelRef.current) {
+          stopped = true
           break
         }
-      }
-      const dev = selectedList[i]
-      setBulkCurrentIndex(i + 1)
-      setBulkProgress(Math.round(((i + 1) / selectedList.length) * 100))
-
-      // Update status to processing
-      setDevices((prev) =>
-        prev.map((d) => (d.url === dev.url ? { ...d, status: 'PROCESSING' } : d))
-      )
-
-      setBulkLogs((prev) => [
-        `[${i + 1}/${selectedList.length}] Fetching specs & rendering thumbnail for: ${dev.name}...`,
-        ...prev.slice(0, 40),
-      ])
-
-      await new Promise((r) => setTimeout(r, 400))
-      try {
-        const res = await fetch('/api/specs/fetch-single', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            modelName: dev.name,
-            specUrl: dev.url,
-            imageUrl: dev.imageUrl,
-            category: bulkCategory,
-            status: 'DRAFT', // Saved in Draft per user requirement
-            sourceMode: 'BULK',
-            forceOverwrite: false,
-          }),
-        })
-
-        const resData = await res.json()
-        if (!res.ok) throw new Error(resData.error || 'Failed to import')
-
-        if (resData.isDuplicate) {
-          setDevices((prev) =>
-            prev.map((d) => (d.url === dev.url ? { ...d, status: 'DUPLICATE' } : d))
-          )
-          setBulkLogs((prev) => [
-            `⚠️ SKIPPED DUPLICATE: ${dev.name} already exists on site as "${resData.existingPost?.title}".`,
-            ...prev.slice(0, 40),
-          ])
-        } else {
-          setDevices((prev) =>
-            prev.map((d) => (d.url === dev.url ? { ...d, status: 'SUCCESS' } : d))
-          )
-          setBulkLogs((prev) => [
-            `✓ SUCCESS: ${dev.name} saved as Draft post (${resData.post?.slug || 'saved'}).`,
-            ...prev.slice(0, 40),
-          ])
+        const dev = batch[i]
+        setBulkCurrentIndex(i + 1)
+        setBulkProgress(Math.round(((i + 1) / batch.length) * 100))
+        setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'PROCESSING' } : d)))
+        setBulkLogs((prev) => [`[${i + 1}/${batch.length}] ${dev.name}…`, ...prev.slice(0, 40)])
+        await sleep(400)
+        try {
+          const res = await fetch('/api/specs/fetch-single', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              modelName: dev.name,
+              specUrl: dev.url,
+              imageUrl: dev.imageUrl,
+              category: bulkCategory,
+              status: 'DRAFT',
+              sourceMode: 'BULK',
+              forceOverwrite: false,
+            }),
+          })
+          const resData = await res.json()
+          if (!res.ok) throw new Error(resData.error || 'Failed to import')
+          if (resData.isDuplicate) {
+            setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'DUPLICATE' } : d)))
+            setBulkLogs((prev) => [`⚠️ SKIPPED DUPLICATE: ${dev.name} already exists as "${resData.existingPost?.title}".`, ...prev.slice(0, 40)])
+          } else {
+            setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'SUCCESS' } : d)))
+            setBulkLogs((prev) => [`✓ SUCCESS: ${dev.name} saved as Draft (${resData.post?.slug || 'saved'}).`, ...prev.slice(0, 40)])
+          }
+        } catch (err: any) {
+          setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'ERROR', error: err.message } : d)))
+          setBulkLogs((prev) => [`✗ ERROR on ${dev.name}: ${err.message}`, ...prev.slice(0, 40)])
         }
-      } catch (err: any) {
-        setDevices((prev) =>
-          prev.map((d) =>
-            d.url === dev.url ? { ...d, status: 'ERROR', error: err.message } : d
-          )
-        )
-        setBulkLogs((prev) => [
-          `✗ ERROR on ${dev.name}: ${err.message}`,
-          ...prev.slice(0, 40),
-        ])
+        doneTotal++
       }
+      if (stopped) break
+
+      const remaining = queue.length - (start + batch.length)
+      if (remaining <= 0) break
+      if (!autoContinue) {
+        setBulkLogs((prev) => [`⏸ Batch finished. ${remaining} items are still waiting in the list. Press Import again for the next ${Math.min(batchSize, remaining)}.`, ...prev.slice(0, 40)])
+        break
+      }
+      // automatic: wait, then do the next batch
+      setBulkLogs((prev) => [`⏳ Next batch of ${Math.min(batchSize, remaining)} starts in ${intervalMin} min (${remaining} waiting). Keep this tab open.`, ...prev.slice(0, 40)])
+      for (let sec = intervalMin * 60; sec > 0; sec--) {
+        if (cancelRef.current) {
+          stopped = true
+          break
+        }
+        setNextRunIn(sec)
+        await sleep(1000)
+      }
+      setNextRunIn(0)
     }
 
     setBulkImporting(false)
-    setBatchPaused(false)
-    if (stoppedByUser) {
-      toast({ title: 'Bulk import stopped', description: 'Press Import again later: finished models are skipped automatically.', variant: 'warning' })
-      return
-    }
+    setNextRunIn(0)
     toast({
-      title: 'Bulk Import Completed',
-      description: `Finished processing all ${selectedList.length} devices in Draft mode for your review.`,
-      variant: 'success',
+      title: stopped ? 'Bulk import stopped' : 'Batch finished',
+      description: stopped
+        ? 'Finished items stay saved. Press Import to continue later.'
+        : `${doneTotal} item(s) processed as Draft. Check them in Posts > Drafts.`,
+      variant: stopped ? 'warning' : 'success',
     })
   }
 
@@ -1126,17 +1204,20 @@ export default function SpecsImporterPage() {
                   </p>
                   <div className="flex items-center gap-2 pt-1">
                     <Label htmlFor="scanPages" className="text-[11px] whitespace-nowrap">Pages to scan</Label>
-                    <Input
+                    <select
                       id="scanPages"
-                      type="number"
-                      min={1}
-                      max={10}
                       value={scanPages}
-                      onChange={(e) => setScanPages(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
+                      onChange={(e) => setScanPages(Number(e.target.value))}
                       disabled={scanning || bulkImporting}
-                      className="h-7 w-16 text-xs"
-                    />
-                    <span className="text-[11px] text-muted-foreground">(follows the site's Next page link)</span>
+                      className="h-7 rounded-md border border-border bg-background px-2 text-xs"
+                    >
+                      <option value={0}>All pages</option>
+                      <option value={1}>1 page</option>
+                      <option value={3}>3 pages</option>
+                      <option value={5}>5 pages</option>
+                      <option value={10}>10 pages</option>
+                    </select>
+                    <span className="text-[11px] text-muted-foreground">(follows the site's Next page link; the whole list is kept)</span>
                   </div>
                 </div>
                 <Button
@@ -1147,7 +1228,7 @@ export default function SpecsImporterPage() {
                   {scanning ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      <span>Scanning Catalog...</span>
+                      <span>Scanning…</span>
                     </>
                   ) : (
                     <>
@@ -1157,6 +1238,29 @@ export default function SpecsImporterPage() {
                   )}
                 </Button>
               </div>
+
+              {scanning && (
+                <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+                  <span>{scanInfo}</span>
+                  <Button size="sm" variant="outline" onClick={() => (stopScanRef.current = true)}>Stop scanning</Button>
+                </div>
+              )}
+
+              {savedLists.length > 0 && !scanning && (
+                <div className="rounded-lg border p-3 space-y-2">
+                  <div className="text-xs font-semibold">Saved lists (kept in this browser, so you can finish them later)</div>
+                  {savedLists.slice(0, 6).map((l) => (
+                    <div key={l.key} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="truncate max-w-md" title={l.url}>{l.url}</span>
+                      <span className="text-muted-foreground">{l.done} of {l.total} done · {l.category}</span>
+                      <span className="flex gap-1">
+                        <Button size="sm" variant="outline" onClick={() => resumeSavedList(l.key)}>Open</Button>
+                        <Button size="sm" variant="ghost" onClick={() => deleteSavedList(l.key)}>Delete</Button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Discovered Devices Table */}
               {devices.length > 0 && (
@@ -1187,49 +1291,57 @@ export default function SpecsImporterPage() {
                       </Badge>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs">
-                      <Label htmlFor="batchSize" className="whitespace-nowrap">Batch size</Label>
-                      <Input
-                        id="batchSize"
-                        type="number"
-                        min={1}
-                        max={500}
-                        value={batchSize}
-                        onChange={(e) => setBatchSize(Math.max(1, Math.min(500, Number(e.target.value) || 100)))}
-                        disabled={bulkImporting}
-                        className="h-8 w-20"
-                      />
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <Label htmlFor="batchSize" className="whitespace-nowrap">Draft per batch</Label>
+                        <select
+                          id="batchSize"
+                          value={batchSize}
+                          onChange={(e) => setBatchSize(Number(e.target.value))}
+                          disabled={bulkImporting}
+                          className="h-8 rounded-md border border-border bg-background px-2"
+                        >
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                          <option value={100}>100</option>
+                        </select>
+                      </div>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" checked={autoContinue} onChange={(e) => setAutoContinue(e.target.checked)} disabled={bulkImporting} />
+                        Auto-continue every
+                        <Input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={intervalMin}
+                          onChange={(e) => setIntervalMin(Math.max(1, Math.min(60, Number(e.target.value) || 3)))}
+                          disabled={bulkImporting}
+                          className="h-8 w-14"
+                        />
+                        min
+                      </label>
                     </div>
-                    <Button
-                      onClick={handleRunBulkImport}
-                      disabled={bulkImporting || selectedUrls.size === 0}
-                      size="sm"
-                      className="space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white"
-                    >
-                      {bulkImporting ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                          <span>Importing ({bulkCurrentIndex}/{selectedUrls.size})...</span>
-                        </>
-                      ) : (
-                        <>
-                          <DownloadCloud className="h-4 w-4" />
-                          <span>Import Selected ({selectedUrls.size}) in Bulk</span>
-                        </>
-                      )}
-                    </Button>
+                    {bulkImporting ? (
+                      <Button size="sm" variant="outline" onClick={() => (cancelRef.current = true)}>
+                        Stop after this item
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={handleRunBulkImport}
+                        disabled={pendingSelected === 0}
+                        size="sm"
+                        className="space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <DownloadCloud className="h-4 w-4" />
+                        <span>Import next {Math.min(batchSize, pendingSelected)} as Draft ({pendingSelected} pending)</span>
+                      </Button>
+                    )}
                   </div>
 
-                  {batchPaused && (
-                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm space-y-3">
-                      <div>
-                        <strong>Batch finished. Importing is paused.</strong> Open Posts &gt; Drafts, check these {batchSize} drafts,
-                        then continue with the next batch.
-                      </div>
-                      <div className="flex gap-2">
-                        <Button size="sm" onClick={() => batchResolver.current?.(true)}>Continue next {batchSize}</Button>
-                        <Button size="sm" variant="outline" onClick={() => batchResolver.current?.(false)}>Stop here</Button>
-                      </div>
+                  {nextRunIn > 0 && (
+                    <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+                      Next batch starts in {Math.floor(nextRunIn / 60)}:{String(nextRunIn % 60).padStart(2, '0')}. Keep this tab open.
+                      Press "Stop after this item" to cancel; the list stays saved.
                     </div>
                   )}
 
@@ -1237,7 +1349,7 @@ export default function SpecsImporterPage() {
                   {bulkImporting && (
                     <div className="space-y-2 p-4 rounded-xl border bg-muted/40">
                       <div className="flex justify-between text-xs font-semibold">
-                        <span>Importing Device {bulkCurrentIndex} of {selectedUrls.size}</span>
+                        <span>Batch: item {bulkCurrentIndex} of {Math.min(batchSize, pendingSelected + bulkCurrentIndex)}</span>
                         <span>{bulkProgress}%</span>
                       </div>
                       <Progress value={bulkProgress} className="h-2" />
@@ -1317,7 +1429,7 @@ export default function SpecsImporterPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {visibleDevices.map((d) => {
+                        {pageDevices.map((d) => {
                           const isSelected = selectedUrls.has(d.url)
                           return (
                             <TableRow key={d.url} className={isSelected ? 'bg-muted/30' : ''}>
@@ -1383,6 +1495,16 @@ export default function SpecsImporterPage() {
                         })}
                       </TableBody>
                     </Table>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">
+                      Showing {visibleDevices.length === 0 ? 0 : (listPage - 1) * LIST_PAGE_SIZE + 1}-{Math.min(listPage * LIST_PAGE_SIZE, visibleDevices.length)} of {visibleDevices.length}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="outline" disabled={listPage <= 1} onClick={() => setListPage(listPage - 1)}>Previous 50</Button>
+                      <span>Page {listPage} of {pageCount}</span>
+                      <Button size="sm" variant="outline" disabled={listPage >= pageCount} onClick={() => setListPage(listPage + 1)}>Next 50</Button>
+                    </div>
                   </div>
                 </div>
               )}

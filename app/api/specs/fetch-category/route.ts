@@ -119,6 +119,22 @@ const CURATED_CATEGORY_PRESETS: Record<string, DiscoveredDevice[]> = {
   ],
 }
 
+/** GET that waits and retries when the site says "too many requests" (429) or is briefly unavailable */
+async function getWithRetry(url: string, headers: Record<string, string>) {
+  let lastErr: any
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await axios.get(url, { headers, timeout: 12000 })
+    } catch (e: any) {
+      lastErr = e
+      const status = e?.response?.status
+      if (status !== 429 && status !== 503 && status !== 502) throw e
+      await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)))
+    }
+  }
+  throw lastErr
+}
+
 export async function POST(req: Request) {
   const __auth = await requireStaff()
   if (!__auth.ok) return __auth.response
@@ -132,6 +148,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'categoryUrl is required' }, { status: 400 })
     }
 
+    let resumeUrl: string | null = null // where the next chunk of a long listing continues
     const devices: DiscoveredDevice[] = []
     const seenNames = new Set<string>()
 
@@ -145,7 +162,7 @@ export async function POST(req: Request) {
           'Accept-Language': 'en-US,en;q=0.5',
         }
 
-        const response = await axios.get(categoryUrl, { headers, timeout: 12000 })
+        const response = await getWithRetry(categoryUrl, headers)
         const $ = cheerio.load(response.data)
         const baseUrl = new URL(categoryUrl)
 
@@ -340,10 +357,11 @@ export async function POST(req: Request) {
         }
         // further pages of the same listing
         let nextUrl = findNextUrl($, baseUrl)
+        if (maxPages === 1 && devices.length > 0) resumeUrl = nextUrl
         for (let p = 2; p <= maxPages && nextUrl && devices.length > 0; p++) {
           try {
-            await new Promise((r) => setTimeout(r, 600))
-            const pageResp = await axios.get(nextUrl, { headers, timeout: 12000 })
+            await new Promise((r) => setTimeout(r, 1500))
+            const pageResp = await getWithRetry(nextUrl, headers)
             const $p = cheerio.load(pageResp.data)
             const pageBase = new URL(nextUrl)
             let items: DiscoveredDevice[] = []
@@ -363,6 +381,7 @@ export async function POST(req: Request) {
             }
             if (added === 0) break
             nextUrl = findNextUrl($p, pageBase)
+            if (p === maxPages) resumeUrl = nextUrl
           } catch (e: any) {
             console.warn('Pagination stopped:', e.message)
             break
@@ -405,6 +424,7 @@ export async function POST(req: Request) {
       category,
       categoryUrl,
       total: devices.length,
+      nextUrl: resumeUrl,
       devices,
     })
   } catch (err: any) {
