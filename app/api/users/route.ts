@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
 import bcrypt from 'bcryptjs'
 import prisma from '@/lib/db'
-import { authOptions } from '@/lib/auth'
+import { requireAdmin } from '@/lib/require-admin'
 
 export async function GET() {
+  const auth = await requireAdmin()
+  if (!auth.ok) return auth.response
+
   try {
     const users = await prisma.user.findMany({
       orderBy: { createdAt: 'desc' },
@@ -29,13 +31,10 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  try {
-    const session = await getServerSession(authOptions)
-    // Verify admin permission
-    if ((session?.user as any)?.role !== 'ADMIN' && (session?.user as any)?.role !== 'SUPER_ADMIN') {
-      // If no admin session during initial dev setup, check if at least logged in or allow first admin
-    }
+  const auth = await requireAdmin()
+  if (!auth.ok) return auth.response
 
+  try {
     const body = await req.json()
     const { name, email, password, role = 'AUTHOR', isActive = true } = body
 

@@ -109,6 +109,14 @@ export default function AdminUsersPage() {
   // Delete User Modal
   const [userToDelete, setUserToDelete] = React.useState<UserItem | null>(null)
   const [deleting, setDeleting] = React.useState(false)
+  // Set when the user to delete still owns content and a new owner must be chosen
+  const [ownedContent, setOwnedContent] = React.useState<{ total: number; counts: Record<string, number> } | null>(null)
+  const [transferToId, setTransferToId] = React.useState('')
+
+  React.useEffect(() => {
+    setOwnedContent(null)
+    setTransferToId('')
+  }, [userToDelete])
 
   // Fetch Users
   const fetchUsers = React.useCallback(async () => {
@@ -230,14 +238,26 @@ export default function AdminUsersPage() {
     try {
       const res = await fetch(`/api/users/${userToDelete.id}`, {
         method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ownedContent ? { transferToUserId: transferToId } : {}),
       })
 
       const data = await res.json()
+
+      // User still owns content: ask which administrator should take it over
+      if (res.status === 409 && data.code === 'HAS_CONTENT') {
+        setOwnedContent({ total: data.total, counts: data.counts })
+        const firstAdmin = transferCandidates[0]
+        setTransferToId(firstAdmin ? firstAdmin.id : '')
+        return
+      }
       if (!res.ok) throw new Error(data.error || 'Failed to delete user')
 
       toast({
         title: 'User Deleted',
-        description: `Account ${userToDelete.email} removed.`,
+        description: data.transferred
+          ? `Account ${userToDelete.email} removed. ${data.transferred} item(s) moved to ${data.transferredTo}.`
+          : `Account ${userToDelete.email} removed.`,
         variant: 'success',
       })
 
@@ -253,6 +273,11 @@ export default function AdminUsersPage() {
       setDeleting(false)
     }
   }
+
+  // Active administrators (other than the one being deleted) who can take over content
+  const transferCandidates = users.filter(
+    (u) => (u.role === 'ADMIN' || u.role === 'SUPER_ADMIN') && u.isActive && u.id !== userToDelete?.id
+  )
 
   const filteredUsers = users.filter((u) => {
     if (!searchQuery.trim()) return true
@@ -706,6 +731,37 @@ export default function AdminUsersPage() {
               This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
+
+          {ownedContent && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-2">
+              <p className="text-xs text-amber-900 leading-relaxed">
+                This user owns <strong>{ownedContent.total}</strong> item(s) (
+                {Object.entries(ownedContent.counts)
+                  .filter(([, n]) => n > 0)
+                  .map(([k, n]) => `${n} ${k}`)
+                  .join(', ')}
+                ). Choose an administrator to take them over before deleting.
+              </p>
+              {transferCandidates.length > 0 ? (
+                <Select value={transferToId} onValueChange={setTransferToId}>
+                  <SelectTrigger className="h-9 text-xs bg-white">
+                    <SelectValue placeholder="Select administrator" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {transferCandidates.map((a) => (
+                      <SelectItem key={a.id} value={a.id} className="text-xs">
+                        {a.name} ({a.email})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <p className="text-xs text-rose-700">
+                  No other active administrator exists. Create one first, then delete this user.
+                </p>
+              )}
+            </div>
+          )}
           <DialogFooter className="border-t pt-3 flex justify-between gap-2">
             <Button
               variant="outline"
@@ -720,7 +776,7 @@ export default function AdminUsersPage() {
               variant="destructive"
               size="sm"
               onClick={handleDeleteUser}
-              disabled={deleting}
+              disabled={deleting || (ownedContent !== null && !transferToId)}
               className="bg-rose-600 hover:bg-rose-700 text-white text-xs"
             >
               {deleting ? (
@@ -729,7 +785,7 @@ export default function AdminUsersPage() {
                   Deleting…
                 </>
               ) : (
-                'Yes, Delete User'
+                ownedContent ? 'Transfer & Delete User' : 'Yes, Delete User'
               )}
             </Button>
           </DialogFooter>
