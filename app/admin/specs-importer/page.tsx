@@ -41,6 +41,23 @@ interface DiscoveredDevice {
   error?: string
 }
 
+/** Rough device type from the model name, so a brand catalog can be imported type by type (no mixing). */
+const TYPE_LABELS: Record<string, string> = {
+  phone: 'Phones',
+  tablet: 'Tablets',
+  watch: 'Watches & Bands',
+  audio: 'Earbuds & Audio',
+  other: 'Accessories / Other',
+}
+function deviceType(name: string): string {
+  const n = (name || '').toLowerCase()
+  if (/\b(buds\d*|airpods|earbuds|earphones?|headphones?|freebuds|pods|neckband|speaker)\b/.test(n)) return 'audio'
+  if (/\b(watch|smartwatch|band|gear\s?s\d?|galaxy\s?fit|fit\d?)\b/.test(n)) return 'watch'
+  if (/\b(ipad|tab|tablet|pad|matepad|mediapad)\b/.test(n)) return 'tablet'
+  if (/\b(charger|case|cover|cable|adapter|airtag|pencil|keyboard|stylus|dock|stand|ring|glasses|vr|headset)\b/.test(n)) return 'other'
+  return 'phone'
+}
+
 export default function SpecsImporterPage() {
   const { toast } = useToast()
   const searchParams = useSearchParams()
@@ -64,6 +81,16 @@ export default function SpecsImporterPage() {
   const [bulkSources, setBulkSources] = React.useState<string[]>([])
   const [scanning, setScanning] = React.useState(false)
   const [devices, setDevices] = React.useState<DiscoveredDevice[]>([])
+  const [typeFilter, setTypeFilter] = React.useState<string>('all')
+  const visibleDevices = React.useMemo(
+    () => (typeFilter === 'all' ? devices : devices.filter((d) => deviceType(d.name) === typeFilter)),
+    [devices, typeFilter]
+  )
+  const typeCounts = React.useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const d of devices) c[deviceType(d.name)] = (c[deviceType(d.name)] || 0) + 1
+    return c
+  }, [devices])
   const [selectedUrls, setSelectedUrls] = React.useState<Set<string>>(new Set())
   const [bulkImporting, setBulkImporting] = React.useState(false)
   const [bulkProgress, setBulkProgress] = React.useState(0)
@@ -283,6 +310,7 @@ export default function SpecsImporterPage() {
       }))
 
       setDevices(discovered)
+      setTypeFilter('all')
       // Auto-select first 15 devices by default
       const defaultSet = new Set(discovered.slice(0, 15).map((d) => d.url))
       setSelectedUrls(defaultSet)
@@ -305,11 +333,8 @@ export default function SpecsImporterPage() {
 
   // Toggle selection
   const toggleSelectAll = () => {
-    if (selectedUrls.size === devices.length) {
-      setSelectedUrls(new Set())
-    } else {
-      setSelectedUrls(new Set(devices.map((d) => d.url)))
-    }
+    const allVisibleSelected = visibleDevices.length > 0 && visibleDevices.every((d) => selectedUrls.has(d.url))
+    setSelectedUrls(allVisibleSelected ? new Set() : new Set(visibleDevices.map((d) => d.url)))
   }
 
   const toggleSelectOne = (url: string) => {
@@ -1128,7 +1153,7 @@ export default function SpecsImporterPage() {
                         disabled={bulkImporting}
                         className="text-xs space-x-1"
                       >
-                        {selectedUrls.size === devices.length ? (
+                        {visibleDevices.length > 0 && visibleDevices.every((d) => selectedUrls.has(d.url)) ? (
                           <>
                             <Square className="h-3.5 w-3.5" />
                             <span>Deselect All</span>
@@ -1136,12 +1161,12 @@ export default function SpecsImporterPage() {
                         ) : (
                           <>
                             <CheckSquare className="h-3.5 w-3.5" />
-                            <span>Select All ({devices.length})</span>
+                            <span>Select All ({visibleDevices.length})</span>
                           </>
                         )}
                       </Button>
                       <Badge variant="secondary" className="font-mono text-xs">
-                        {selectedUrls.size} of {devices.length} Selected
+                        {selectedUrls.size} of {visibleDevices.length} Selected
                       </Badge>
                     </div>
 
@@ -1226,6 +1251,43 @@ export default function SpecsImporterPage() {
                     </div>
                   )}
 
+                  {/* Type filter: import one device type at a time so categories are never mixed */}
+                  {Object.keys(typeCounts).length > 1 && (
+                    <div className="rounded-xl border bg-muted/30 p-3 space-y-2">
+                      <div className="text-xs font-semibold">
+                        Type: this catalog contains different kinds of products. Pick one type; only that type is
+                        shown and selected for import, so nothing gets mixed.
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant={typeFilter === 'all' ? 'default' : 'outline'}
+                          disabled={bulkImporting}
+                          onClick={() => {
+                            setTypeFilter('all')
+                            setSelectedUrls(new Set(devices.slice(0, 15).map((d) => d.url)))
+                          }}
+                        >
+                          All types ({devices.length})
+                        </Button>
+                        {Object.entries(typeCounts).map(([t, n]) => (
+                          <Button
+                            key={t}
+                            size="sm"
+                            variant={typeFilter === t ? 'default' : 'outline'}
+                            disabled={bulkImporting}
+                            onClick={() => {
+                              setTypeFilter(t)
+                              setSelectedUrls(new Set(devices.filter((d) => deviceType(d.name) === t).map((d) => d.url)))
+                            }}
+                          >
+                            {TYPE_LABELS[t] || t} ({n})
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Device List Table */}
                   <div className="rounded-xl border overflow-hidden max-h-96 overflow-y-auto">
                     <Table>
@@ -1238,7 +1300,7 @@ export default function SpecsImporterPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {devices.map((d) => {
+                        {visibleDevices.map((d) => {
                           const isSelected = selectedUrls.has(d.url)
                           return (
                             <TableRow key={d.url} className={isSelected ? 'bg-muted/30' : ''}>
