@@ -68,7 +68,7 @@ import {
   HelpCircle,
 } from 'lucide-react'
 import { EDITOR_TEMPLATES } from './editor-templates'
-import { LayoutAttributes, LayoutBlock, LayoutSpan, LayoutSummary, LayoutInline, StyleBlock, lostTags } from './layout-extensions'
+import { LayoutAttributes, LayoutBlock, LayoutTextBlock, LayoutSpan, LayoutSummary, LayoutInline, StyleBlock, lostTags } from './layout-extensions'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -121,6 +121,7 @@ export function TiptapEditor({
       }),
       LayoutAttributes,
       LayoutBlock,
+      LayoutTextBlock,
       LayoutSpan,
       LayoutSummary,
       LayoutInline,
@@ -134,10 +135,10 @@ export function TiptapEditor({
       }),
       LinkExtension.configure({
         openOnClick: false,
+        // no forced class/target: they would restyle the buttons and menus of designed articles
         HTMLAttributes: {
-          class: 'text-primary underline underline-offset-4 hover:text-primary/80',
           rel: 'noopener noreferrer',
-          target: '_blank',
+          target: null,
         },
       }),
       ImageExtension.configure({
@@ -147,7 +148,7 @@ export function TiptapEditor({
         },
       }),
       TableExtension.configure({
-        resizable: true,
+        resizable: false, // resize handles inject <colgroup> widths that squash template tables
         HTMLAttributes: {
           class: 'w-full my-4 border-collapse border border-border text-sm rounded-lg overflow-hidden',
         },
@@ -291,7 +292,7 @@ export function TiptapEditor({
       editor.chain().focus().extendMarkRange('link').unsetLink().run()
       return
     }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    editor.chain().focus().extendMarkRange('link').setLink({ href: url, target: url.startsWith('#') ? null : '_blank' }).run()
   }
 
   // Pre-built Category Templates Insert

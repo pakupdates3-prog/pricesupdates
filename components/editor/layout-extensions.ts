@@ -52,6 +52,34 @@ export const LayoutAttributes = Extension.create({
   },
 })
 
+const BLOCK_CHILD = new Set(['P','DIV','SECTION','ARTICLE','ASIDE','HEADER','FOOTER','MAIN','NAV','FIGURE','UL','OL','LI','TABLE','H1','H2','H3','H4','H5','H6','BLOCKQUOTE','PRE','DETAILS','STYLE','HR','FORM'])
+/** true when the element holds block-level children (so it must be a block container) */
+function hasBlockChild(el: HTMLElement) {
+  return Array.from(el.children).some((c) => BLOCK_CHILD.has(c.tagName))
+}
+
+/** Wrapper holding only inline content (links, spans, text): keeps flex/gap layouts such as menus intact */
+export const LayoutTextBlock = Node.create({
+  name: 'layoutTextBlock',
+  group: 'block',
+  content: 'inline*',
+  defining: true,
+  addAttributes() {
+    return { tag: { default: 'div' }, class: { default: null }, style: { default: null }, id: { default: null } }
+  },
+  parseHTML() {
+    return BLOCK_TAGS.filter((t) => t !== 'details').map((tag) => ({
+      tag,
+      getAttrs: (el: HTMLElement | string) => (typeof el === 'string' || hasBlockChild(el) ? false : readAttrs(el)),
+      priority: 70,
+    }))
+  },
+  renderHTML({ node }) {
+    const tag = BLOCK_TAGS.includes(node.attrs.tag) ? node.attrs.tag : 'div'
+    return [tag, mergeAttributes(cleanAttrs(node.attrs)), 0]
+  },
+})
+
 /** Generic wrapper: div / section / article / ... with class, style, id */
 export const LayoutBlock = Node.create({
   name: 'layoutBlock',
