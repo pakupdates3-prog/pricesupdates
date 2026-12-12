@@ -81,6 +81,7 @@ export default function SpecsImporterPage() {
   const [bulkSources, setBulkSources] = React.useState<string[]>([])
   const [scanning, setScanning] = React.useState(false)
   const [devices, setDevices] = React.useState<DiscoveredDevice[]>([])
+  const [scanPages, setScanPages] = React.useState(1)
   const [typeFilter, setTypeFilter] = React.useState<string>('all')
   const visibleDevices = React.useMemo(
     () => (typeFilter === 'all' ? devices : devices.filter((d) => deviceType(d.name) === typeFilter)),
@@ -298,7 +299,7 @@ export default function SpecsImporterPage() {
       const res = await fetch('/api/specs/fetch-category', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ categoryUrl: categoryUrl.trim(), category: bulkCategory }),
+        body: JSON.stringify({ categoryUrl: categoryUrl.trim(), category: bulkCategory, maxPages: scanPages }),
       })
 
       const data = await res.json()
@@ -1119,8 +1120,24 @@ export default function SpecsImporterPage() {
                     disabled={scanning || bulkImporting}
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Accepts brand catalog links, manufacturer device listings, or product directory pages for {bulkCategory}.
+                    Paste the category / listing page link of ANY website (the page that shows many products). All items of
+                    that page are found, and every imported post is saved as Draft in your category:{' '}
+                    <strong className="text-foreground">{bulkCategory}</strong> (and its parent categories).
                   </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Label htmlFor="scanPages" className="text-[11px] whitespace-nowrap">Pages to scan</Label>
+                    <Input
+                      id="scanPages"
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={scanPages}
+                      onChange={(e) => setScanPages(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
+                      disabled={scanning || bulkImporting}
+                      className="h-7 w-16 text-xs"
+                    />
+                    <span className="text-[11px] text-muted-foreground">(follows the site's Next page link)</span>
+                  </div>
                 </div>
                 <Button
                   onClick={handleScanCategory}

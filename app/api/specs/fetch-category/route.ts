@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import axios from 'axios'
 import * as cheerio from 'cheerio'
 import { isSafeUrl } from '@/lib/research/extractor'
+import { genericExtract, findNextUrl, absUrl } from '@/lib/research/category-scan'
 
 export interface DiscoveredDevice {
   name: string
@@ -125,6 +126,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json()
     const { categoryUrl, category = 'mobile-phones' } = body
+    const maxPages = Math.max(1, Math.min(10, Number(body.maxPages) || 1))
 
     if (!categoryUrl || typeof categoryUrl !== 'string') {
       return NextResponse.json({ error: 'categoryUrl is required' }, { status: 400 })
@@ -308,6 +310,16 @@ export async function POST(req: Request) {
           })
         }
 
+        // 6a. Any other website: find the repeated item links of this listing page
+        if (devices.length === 0) {
+          for (const it of genericExtract($, baseUrl)) {
+            if (!seenNames.has(it.name.toLowerCase())) {
+              seenNames.add(it.name.toLowerCase())
+              devices.push({ ...it, category })
+            }
+          }
+        }
+
         // 6. Generic catalog items (H2/H3 card links)
         if (devices.length === 0) {
           $('h2 a, h3 a, .product a, .card a').each((_, el) => {
@@ -326,6 +338,36 @@ export async function POST(req: Request) {
             }
           })
         }
+        // further pages of the same listing
+        let nextUrl = findNextUrl($, baseUrl)
+        for (let p = 2; p <= maxPages && nextUrl && devices.length > 0; p++) {
+          try {
+            await new Promise((r) => setTimeout(r, 600))
+            const pageResp = await axios.get(nextUrl, { headers, timeout: 12000 })
+            const $p = cheerio.load(pageResp.data)
+            const pageBase = new URL(nextUrl)
+            let items: DiscoveredDevice[] = []
+            $p('.makers ul li a').each((_, el) => {
+              const name = ($p(el).find('strong').text() || $p(el).text()).replace(/\s+/g, ' ').trim()
+              const href = $p(el).attr('href')
+              if (name && href) items.push({ name, url: absUrl(href, pageBase), imageUrl: $p(el).find('img').attr('src') })
+            })
+            if (items.length === 0) items = genericExtract($p, pageBase)
+            let added = 0
+            for (const it of items) {
+              if (!seenNames.has(it.name.toLowerCase())) {
+                seenNames.add(it.name.toLowerCase())
+                devices.push({ ...it, category: devices[0]?.category || category })
+                added++
+              }
+            }
+            if (added === 0) break
+            nextUrl = findNextUrl($p, pageBase)
+          } catch (e: any) {
+            console.warn('Pagination stopped:', e.message)
+            break
+          }
+        }
       } catch (err: any) {
         console.warn(`Scraping warning for ${categoryUrl}:`, err.message)
       }
@@ -333,7 +375,7 @@ export async function POST(req: Request) {
 
     // If scraping returned 0 items (e.g. site has Cloudflare / bot block),
     // load high-quality curated preset list for this category
-    if (devices.length === 0) {
+    if (devices.length === 0 && body.usePresets === true) {
       const presetList =
         CURATED_CATEGORY_PRESETS[category] ||
         (category.startsWith('restaurants-united-states') ? CURATED_CATEGORY_PRESETS['restaurants-united-states'] : null) ||
@@ -346,6 +388,16 @@ export async function POST(req: Request) {
           devices.push(item)
         }
       })
+    }
+
+    if (devices.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            'No items were found on this link. Open the category/listing page of the site (the page that shows many products) and paste that link. Some sites block automatic reading.',
+        },
+        { status: 422 }
+      )
     }
 
     return NextResponse.json({

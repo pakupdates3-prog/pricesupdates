@@ -532,6 +532,26 @@ ${nlpClusterHtml}
         }
       }
 
+      // The category the admin picked in the importer wins: file the post there (and under its parents),
+      // so a category-wise import ends up exactly in that category and nowhere else.
+      if (explicitCategory && typeof explicitCategory === 'string') {
+        const picked = await prisma.category.findUnique({ where: { slug: explicitCategory } })
+        if (picked) {
+          const chain: string[] = [picked.id]
+          let parentId: string | null = picked.parentId
+          for (let guard = 0; parentId && guard < 5; guard++) {
+            chain.push(parentId)
+            const parent: { id: string; parentId: string | null } | null = await prisma.category.findUnique({
+              where: { id: parentId },
+              select: { id: true, parentId: true },
+            })
+            parentId = parent?.parentId ?? null
+          }
+          categoryIdsToConnect.length = 0
+          categoryIdsToConnect.push(...chain)
+        }
+      }
+
       const defaultAuthor = await prisma.user.findFirst({
         orderBy: { createdAt: 'asc' },
       })
