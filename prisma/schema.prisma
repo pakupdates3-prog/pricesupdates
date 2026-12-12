@@ -235,7 +235,7 @@ model Post {
   id              String        @id @default(cuid())
   title           String
   slug            String        @unique
-  content         String        @db.Text
+  content         String        @db.LongText
   excerpt         String?       @db.Text
   status          ContentStatus @default(DRAFT)
   featuredImageId String?       @map("featured_image_id")
@@ -270,7 +270,7 @@ model PostRevision {
   id        String   @id @default(cuid())
   postId    String   @map("post_id")
   title     String
-  content   String   @db.Text
+  content   String   @db.LongText
   excerpt   String?  @db.Text
   authorId  String   @map("author_id")
   note      String?
@@ -340,7 +340,7 @@ model Page {
   id              String        @id @default(cuid())
   title           String
   slug            String        @unique
-  content         String        @db.Text
+  content         String        @db.LongText
   excerpt         String?       @db.Text
   status          ContentStatus @default(DRAFT)
   featuredImageId String?       @map("featured_image_id")
@@ -371,7 +371,7 @@ model PageRevision {
   id        String   @id @default(cuid())
   pageId    String   @map("page_id")
   title     String
-  content   String   @db.Text
+  content   String   @db.LongText
   excerpt   String?  @db.Text
   authorId  String   @map("author_id")
   note      String?
@@ -627,7 +627,7 @@ model LocalizedArticle {
   languageId      String        @map("language_id")
   countryId       String?       @map("country_id")
   title           String
-  content         String        @db.Text
+  content         String        @db.LongText
   excerpt         String?       @db.Text
   seoTitle        String?       @map("seo_title")
   metaDescription String?       @db.Text @map("meta_description")

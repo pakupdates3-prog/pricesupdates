@@ -68,6 +68,7 @@ import {
   HelpCircle,
 } from 'lucide-react'
 import { EDITOR_TEMPLATES } from './editor-templates'
+import { LayoutAttributes, LayoutBlock, LayoutSpan, LayoutSummary, LayoutInline, StyleBlock, lostTags } from './layout-extensions'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -106,15 +107,9 @@ export function TiptapEditor({
   className,
 }: TiptapEditorProps) {
   const [viewMode, setViewMode] = React.useState<ViewMode>('visual')
-  // Once content is a designed layout it stays protected for this editing session
+  // Set only if the visual editor cannot keep some tags of this article (then it stays protected)
   const [designed, setDesigned] = React.useState(false)
-  React.useEffect(() => {
-    if (!designed && hasDesignedLayout(value)) {
-      setDesigned(true)
-      setCodeValue(value)
-      setViewMode('preview')
-    }
-  }, [value, designed])
+  const [lost, setLost] = React.useState<string[]>([])
   const [codeValue, setCodeValue] = React.useState(value || '')
   const [isFullscreen, setIsFullscreen] = React.useState(false)
 
@@ -124,6 +119,12 @@ export function TiptapEditor({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
         horizontalRule: false,
       }),
+      LayoutAttributes,
+      LayoutBlock,
+      LayoutSpan,
+      LayoutSummary,
+      LayoutInline,
+      StyleBlock,
       UnderlineExtension,
       SubscriptExtension,
       SuperscriptExtension,
@@ -186,6 +187,13 @@ export function TiptapEditor({
     if (editor && value !== editor.getHTML()) {
       editor.commands.setContent(value)
       setCodeValue(value)
+      // Safety: if the visual editor dropped anything, never let it overwrite the article
+      const missing = lostTags(value, editor.getHTML())
+      if (missing.length > 0) {
+        setLost(missing)
+        setDesigned(true)
+        setViewMode('preview')
+      }
     }
   }, [value, editor, designed])
 
@@ -198,6 +206,13 @@ export function TiptapEditor({
     }
     if (mode === 'visual' && viewMode === 'code') {
       if (editor) {
+        const probe = editor.getHTML()
+        editor.commands.setContent(codeValue)
+        const missing = lostTags(codeValue, editor.getHTML())
+        if (missing.length > 0 && !window.confirm('Visual editor in tags ko hata dega: ' + missing.join(', ') + '. Phir bhi Visual mode mein jayen? (Cancel = HTML mode mein rahein)')) {
+          editor.commands.setContent(probe)
+          return
+        }
         editor.commands.setContent(codeValue)
         onChange(codeValue)
       }
@@ -394,7 +409,7 @@ export function TiptapEditor({
             type="button"
             onClick={() => handleToggleMode('visual')}
             disabled={designed}
-            title={designed ? 'Is article ka designed layout hai. Visual editor isay kharab kar dega, isliye HTML editor use karein.' : undefined}
+            title={designed ? 'Is article ke kuch tags Visual editor support nahi karta, isliye HTML editor use karein.' : undefined}
             className={cn(
               designed && 'opacity-40 cursor-not-allowed',
               'flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
@@ -990,8 +1005,8 @@ export function TiptapEditor({
       <div className={cn('relative flex-1', isFullscreen && 'overflow-y-auto')}>
         {designed && (
           <div className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/30">
-            <strong>Designed layout article:</strong> is article mein cards, tables aur styling hai, jo Visual editor
-            support nahi karta (wo isay mita deta hai). Is liye yahan <strong>Live Preview</strong> mein dekhein aur
+            <strong>Protected article:</strong> is article mein ye tags hain ({lost.join(', ')}) jo Visual editor support nahi
+            karta, wo inhe mita deta. Is liye yahan <strong>Live Preview</strong> mein dekhein aur
             <strong> Code / HTML Editor</strong> mein text ya numbers badlein. Layout bilkul safe rahega.
           </div>
         )}
