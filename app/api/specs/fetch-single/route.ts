@@ -1,3 +1,6 @@
+import path from 'path'
+import { optimizeAndConvertToWebp } from '@/lib/media/image-processor'
+import { persistUpload } from '@/lib/media/storage'
 import { requireStaff } from '@/lib/require-admin'
 import { NextResponse } from 'next/server'
 import axios from 'axios'
@@ -392,8 +395,22 @@ export async function POST(req: Request) {
           usdPrice: canonicalSpecs.priceUsd,
           deviceImageUrl: scrapedImage,
         })
-        if (thumbnailResult?.url || scrapedImage) {
-          const finalImg = thumbnailResult?.url || scrapedImage
+        // Never hotlink an outside picture: download it once and store it as WebP on our own server
+        let localScraped = ''
+        if (!thumbnailResult?.url && scrapedImage && /^https?:\/\//i.test(scrapedImage) && isSafeUrl(scrapedImage)) {
+          try {
+            const imgRes = await axios.get(scrapedImage, { responseType: 'arraybuffer', timeout: 15000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36' } })
+            const opt = await optimizeAndConvertToWebp(Buffer.from(imgRes.data), 'device.jpg', { quality: 85, maxWidth: 1200 })
+            const slugBase = createSlug(scrapedTitle)
+            const fname = `${slugBase}-src.webp`
+            await persistUpload(path.join(process.cwd(), 'public', 'uploads', 'devices', fname), opt.buffer)
+            localScraped = `/uploads/devices/${fname}`
+          } catch (convErr: any) {
+            console.warn('Source image WebP conversion skipped:', convErr.message)
+          }
+        }
+        if (thumbnailResult?.url || localScraped) {
+          const finalImg = thumbnailResult?.url || localScraped
           tablesHtml = tablesHtml.replace(/\/assets\/(?:phone|laptop|car|bike|food|hotel|battery|solar|pump)\.png/g, finalImg)
           tablesHtml = tablesHtml.replace(/assets\/(?:phone|laptop|car|bike|food|hotel|battery|solar|pump)\.png/g, finalImg)
         }

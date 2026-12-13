@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import prisma from '@/lib/db'
+import { getHomeData, type HomePost } from '@/lib/home-data'
 import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
 import { AdBanner } from '@/components/frontend/ad-banner'
@@ -13,35 +13,51 @@ interface HomePageViewProps {
   countryCode?: string
 }
 
+function PostCard({ post, href, big, compact }: { post: HomePost; href: string; big?: boolean; compact?: boolean }) {
+  return (
+    <Card className={`overflow-hidden group hover:border-primary/40 hover:shadow-md transition ${big ? 'lg:row-span-1' : ''}`}>
+      <Link href={href} className="block">
+        <div className={`relative w-full overflow-hidden bg-muted ${'aspect-video'}`}>
+          {post.imageUrl ? (
+            <img
+              src={post.imageUrl}
+              alt={post.imageAlt || post.title}
+              width={big ? 800 : 400}
+              height={big ? 600 : 225}
+              loading={big ? 'eager' : 'lazy'}
+              decoding="async"
+              {...(big ? { fetchPriority: 'high' as const } : {})}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="h-full w-full bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-3 text-center">
+              <span className="text-xs font-semibold text-slate-300 line-clamp-2">{post.title}</span>
+            </div>
+          )}
+          {post.status !== 'PUBLISHED' && (
+            <span className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/90 text-white">DRAFT</span>
+          )}
+        </div>
+        <div className={compact ? 'p-3' : 'p-4'}>
+          {post.category && !compact && <Badge variant="outline" className="text-[10px] mb-2">{post.category}</Badge>}
+          <h3 className={`font-bold tracking-tight group-hover:text-primary transition ${big ? 'text-lg' : compact ? 'text-xs line-clamp-2' : 'text-sm line-clamp-2'}`}>
+            {post.title}
+          </h3>
+          {!compact && (
+            <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2">{post.excerpt || 'Verified price and full specifications.'}</p>
+          )}
+        </div>
+      </Link>
+    </Card>
+  )
+}
+
 export async function HomePageView({ countryCode: propCountryCode }: HomePageViewProps) {
-  let posts: any[] = []
-  let categories: any[] = []
-
+  let home: Awaited<ReturnType<typeof getHomeData>> = { latest: [], sections: [] }
   try {
-    const publishedCount = await prisma.post.count({ where: { status: 'PUBLISHED' } })
-    const postWhere = publishedCount > 0 ? { status: 'PUBLISHED' as const } : {}
-
-    const [pList, cList] = await Promise.all([
-      prisma.post.findMany({
-        where: postWhere,
-        take: 9,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          categories: { include: { category: true } },
-          author: { select: { name: true } },
-          featuredImage: true,
-        },
-      }),
-      prisma.category.findMany({
-        where: { parentId: null },
-        take: 6,
-        include: { _count: { select: { posts: true } } },
-      }),
-    ])
-    posts = pList
-    categories = cList
+    home = await getHomeData()
   } catch (err) {
-    console.warn('[HomePageView] Prisma query fallback:', err)
+    console.warn('[HomePageView] data fallback:', err)
   }
 
   const categoryCards = [
@@ -84,6 +100,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
     : `Search Samsung Galaxy S25, iPhone 16 price in ${market.name}...`
 
   const countryQuery = `?country=${countryCode.toLowerCase()}`
+  const postHref = (p: HomePost) => `/posts/${p.slug}${countryQuery}`
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -197,97 +214,67 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
           <AdBanner placement="homepage-ad" />
         </div>
 
-        {/* Latest Price Guides & Articles */}
+        {/* Latest from every category */}
         <section className="py-12">
           <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-2xl font-bold tracking-tight">
-                  Latest Price Intelligence Guides for {market.name}
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Verified research articles, rate movements in {market.currency}, and comprehensive buying advice.
-                </p>
-              </div>
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold tracking-tight">Latest Price Guides for {market.name}</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Fresh specifications and prices from every category.
+              </p>
             </div>
-
-            {posts.length === 0 ? (
+            {home.latest.length === 0 ? (
               <div className="rounded-xl border border-dashed p-12 text-center text-xs text-muted-foreground">
-                No published articles yet. Visit the{' '}
-                <Link href="/admin/ai-generator" className="text-primary font-medium hover:underline">
-                  AI Content Generator
-                </Link>{' '}
-                or CMS to publish your first price guide.
+                No articles yet. Publish your first price guide from the admin panel.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {posts.map((post) => {
-                  const postLink = `/posts/${post.slug}${countryQuery}`
-                  return (
-                    <Card
-                      key={post.id}
-                      className="overflow-hidden flex flex-col justify-between hover:border-primary/40 hover:shadow-lg transition duration-200 group"
-                    >
-                      {/* Thumbnail Image */}
-                      {post.featuredImage ? (
-                        <Link href={postLink} className="block relative aspect-video w-full overflow-hidden bg-muted">
-                          <img
-                            src={post.featuredImage.url}
-                            alt={post.featuredImage.altText || post.title}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            loading="lazy"
-                          />
-                          {post.status !== 'PUBLISHED' && (
-                            <div className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/90 text-white backdrop-blur-sm">
-                              DRAFT PREVIEW
-                            </div>
-                          )}
-                        </Link>
-                      ) : (
-                        <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-4 text-center">
-                          <span className="text-xs font-semibold text-slate-300 tracking-wide line-clamp-2">
-                            {post.title}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="p-6 space-y-3">
-                        <div className="flex items-center justify-between text-xs">
-                          {post.categories?.[0]?.category?.name ? (
-                            <Badge variant="outline" className="text-[10px]">
-                              {post.categories[0].category.name}
-                            </Badge>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground font-mono">Price Guide</span>
-                          )}
-                          <span className="text-[11px] text-muted-foreground">
-                            {new Date(post.publishedAt || post.createdAt).toLocaleDateString()}
-                          </span>
-                        </div>
-
-                        <h3 className="text-lg font-bold tracking-tight hover:text-primary transition">
-                          <Link href={postLink}>{post.title}</Link>
-                        </h3>
-
-                        <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
-                          {post.excerpt || 'Read our in-depth verified market price guide and specifications.'}
-                        </p>
-                      </div>
-
-                      <div className="border-t border-border px-6 py-3 bg-muted/20 flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">by {post.author?.name || 'Pricesupdates Team'}</span>
-                        <Link
-                          href={postLink}
-                          className="text-primary font-medium hover:underline inline-flex items-center"
-                        >
-                          Read Guide <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                        </Link>
-                      </div>
-                    </Card>
-                  )
-                })}
+              <div className="grid gap-4 lg:grid-cols-3">
+                <PostCard post={home.latest[0]} href={postHref(home.latest[0])} big />
+                <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+                  {home.latest.slice(1).map((p) => (
+                    <PostCard key={p.id} post={p} href={postHref(p)} />
+                  ))}
+                </div>
               </div>
             )}
+          </div>
+        </section>
+
+        {home.sections.map((sec, i) => (
+          <section key={sec.slug} className={`py-10 ${i % 2 === 0 ? 'bg-muted/20' : ''} border-t border-border`}>
+            <div className="container mx-auto max-w-7xl px-4 sm:px-6">
+              <div className="flex items-end justify-between mb-5">
+                <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
+                  <span aria-hidden="true">{sec.icon}</span>
+                  {sec.label}
+                  <span className="text-xs font-normal text-muted-foreground">({sec.total})</span>
+                </h2>
+                <Link href={`/categories/${sec.slug}`} className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
+                  View all <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {sec.posts.map((p) => (
+                  <PostCard key={p.id} post={p} href={postHref(p)} compact />
+                ))}
+              </div>
+            </div>
+          </section>
+        ))}
+
+        <section className="py-10 border-t border-border">
+          <div className="container mx-auto max-w-5xl px-4 grid gap-4 sm:grid-cols-3 text-center">
+            {[
+              { icon: ShieldCheck, t: 'Real specifications', d: 'Specs are read from the manufacturer data, never guessed.' },
+              { icon: TrendingUp, t: 'Prices in your currency', d: 'Reference prices converted for your country and clearly labelled.' },
+              { icon: Clock, t: 'Kept up to date', d: 'New models and price changes are added regularly.' },
+            ].map(({ icon: Icon, t, d }) => (
+              <div key={t} className="rounded-xl border border-border bg-card p-5">
+                <Icon className="h-5 w-5 text-primary mx-auto mb-2" />
+                <h3 className="text-sm font-semibold">{t}</h3>
+                <p className="text-xs text-muted-foreground mt-1">{d}</p>
+              </div>
+            ))}
           </div>
         </section>
 
