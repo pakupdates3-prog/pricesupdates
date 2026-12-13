@@ -18,16 +18,16 @@ import {
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'YouTube Transcript Generator | Free AI Video-to-Text & Summaries',
+  title: 'YouTube Transcript Generator | Free Video-to-Text & Summaries',
   description:
-    'Extract accurate transcripts and AI summaries from YouTube and Facebook videos for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds. No software required.',
+    'Extract accurate transcripts and summaries from YouTube and Facebook videos for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds. No software required.',
   keywords: [
     'YouTube transcript generator',
     'free YouTube transcript',
     'YouTube to text',
     'video transcript generator',
     'Facebook video transcript',
-    'AI video summary',
+    'video summary',
     'download YouTube subtitles SRT',
     'YouTube transcription tool online',
   ],
@@ -35,9 +35,9 @@ export const metadata: Metadata = {
     canonical: '/tools/youtube-transcript',
   },
   openGraph: {
-    title: 'YouTube Transcript Generator | Free AI Video-to-Text & Summaries',
+    title: 'YouTube Transcript Generator | Free Video-to-Text & Summaries',
     description:
-      'Extract accurate transcripts and AI summaries from YouTube and Facebook videos for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds.',
+      'Extract accurate transcripts and summaries from YouTube and Facebook videos for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds.',
     type: 'website',
   },
 }
@@ -108,7 +108,7 @@ export default function YouTubeTranscriptPage() {
         name: 'How long does it take to generate a YouTube transcript?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'For the vast majority of standard videos, the complete transcription finishes in under five seconds. Exceptionally long recordings or high-definition live streams may require slightly longer if our AI engine needs to transcribe raw audio from scratch. Even in those instances, the turnaround time represents a tiny fraction of the original video duration.',
+          text: 'For the vast majority of standard videos, the complete transcription finishes in under five seconds. Exceptionally long recordings or high-definition live streams may require slightly longer if our engine needs to transcribe raw audio from scratch. Even in those instances, the turnaround time represents a tiny fraction of the original video duration.',
         },
       },
       {
@@ -201,10 +201,10 @@ export default function YouTubeTranscriptPage() {
                 </p>
               </div>
 
-              {/* H3: Accurate AI Transcription and Summarization */}
+              {/* H3: Accurate transcription and Summarization */}
               <div className="p-5 rounded-xl border border-border bg-card space-y-2">
                 <h3 className="text-lg font-bold text-foreground">
-                  Accurate AI Transcription and Summarization
+                  Accurate transcription and Summarization
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Whenever official video subtitles are unavailable, our speech recognition engine listens attentively
@@ -260,11 +260,11 @@ export default function YouTubeTranscriptPage() {
             </div>
           </section>
 
-          {/* H2: AI-Powered YouTube Transcript Generator */}
+          {/* H2: YouTube Transcript Generator */}
           <section className="space-y-4 pt-4 border-t border-border">
             <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <Cpu className="h-6 w-6 text-primary" />
-              <span>AI-Powered YouTube Transcript Generator</span>
+              <span>YouTube Transcript Generator</span>
             </h2>
 
             <p className="text-muted-foreground text-base leading-relaxed">
@@ -306,7 +306,7 @@ export default function YouTubeTranscriptPage() {
             <p className="text-muted-foreground text-base leading-relaxed">
               Finally, review your completed transcript and select how you would like to export or utilise it. You can
               copy the full text to your clipboard with a single click, or download formatted TXT, SRT, or VTT files for
-              immediate editing. You can also toggle the AI summary view whenever you require quick bullet points for
+              immediate editing. You can also toggle the summary view whenever you require quick bullet points for
               study notes or client briefs.
             </p>
           </section>
@@ -407,7 +407,7 @@ export default function YouTubeTranscriptPage() {
                 </h4>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   For the vast majority of standard videos, the complete transcription finishes in under five seconds.
-                  Exceptionally long recordings or high-definition live streams may require slightly longer if our AI
+                  Exceptionally long recordings or high-definition live streams may require slightly longer if our system
                   engine needs to transcribe raw audio from scratch. Even in those instances, the turnaround time
                   represents a tiny fraction of the original video duration.
                 </p>

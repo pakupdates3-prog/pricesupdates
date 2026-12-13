@@ -14,25 +14,25 @@ import {
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Facebook Transcript Generator | Free AI Video-to-Text & Reels Subtitles',
+  title: 'Facebook Transcript Generator | Free Video-to-Text & Reels Subtitles',
   description:
-    'Extract accurate transcripts and AI summaries from Facebook videos, Reels, and Live streams for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds. No login needed.',
+    'Extract accurate transcripts and summaries from Facebook videos, Reels, and Live streams for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds. No login needed.',
   keywords: [
     'Facebook transcript generator',
     'Facebook video to text',
     'Facebook reel transcript',
     'free Facebook transcript',
     'download Facebook subtitles SRT',
-    'AI video transcription online',
+    'video transcription online',
     'Facebook video summary',
   ],
   alternates: {
     canonical: '/tools/facebook-transcript',
   },
   openGraph: {
-    title: 'Facebook Transcript Generator | Free AI Video-to-Text & Reels Subtitles',
+    title: 'Facebook Transcript Generator | Free Video-to-Text & Reels Subtitles',
     description:
-      'Extract accurate transcripts and AI summaries from Facebook videos, Reels, and Live streams for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds.',
+      'Extract accurate transcripts and summaries from Facebook videos, Reels, and Live streams for free. Download SRT, VTT, or TXT subtitles with timestamps in seconds.',
     type: 'website',
   },
 }
@@ -103,7 +103,7 @@ export default function FacebookTranscriptPage() {
         name: 'How long does it take to generate a Facebook transcript?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Standard Facebook videos and short Reels typically transcribe in less than five seconds. Extended live broadcasts or high-resolution uploads may require a few extra moments if our AI needs to process raw audio from scratch. In every scenario, the turnaround time is a small fraction of the total video duration.',
+          text: 'Standard Facebook videos and short Reels typically transcribe in less than five seconds. Extended live broadcasts or high-resolution uploads may require a few extra moments if our system needs to process raw audio from scratch. In every scenario, the turnaround time is a small fraction of the total video duration.',
         },
       },
       {
@@ -153,7 +153,7 @@ export default function FacebookTranscriptPage() {
               {/* 2-3 sentence introductory paragraph */}
               <p className="text-muted-foreground text-sm md:text-base max-w-2xl mx-auto leading-relaxed">
                 Transform any public Facebook video, Reel, or live stream replay into clean, readable text within seconds.
-                Our automated tool extracts accurate timestamps, provides bulleted AI summaries, and exports subtitle files effortlessly.
+                Our automated tool extracts accurate timestamps, provides bulleted summaries, and exports subtitle files effortlessly.
                 Everything works seamlessly inside your web browser without requiring software installations or account sign-ups.
               </p>
             </div>
@@ -193,13 +193,13 @@ export default function FacebookTranscriptPage() {
                 </p>
               </div>
 
-              {/* H3: Accurate AI Transcription for Reels and Live Replays */}
+              {/* H3: Accurate transcription for Reels and Live Replays */}
               <div className="p-5 rounded-xl border border-border bg-card space-y-2">
                 <h3 className="text-lg font-bold text-foreground">
-                  Accurate AI Transcription for Reels and Live Replays
+                  Accurate transcription for Reels and Live Replays
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Because many Facebook videos and Reels do not feature native closed captions, our AI engine transcribes speech from scratch.
+                  Because many Facebook videos and Reels do not feature native closed captions, our engine transcribes speech from scratch.
                   It intelligently filters out background noise and identifies varied conversational accents with high fidelity.
                   This ensures you receive dependable, clear text that you can quote directly in blog articles or research papers.
                 </p>
@@ -249,11 +249,11 @@ export default function FacebookTranscriptPage() {
             </div>
           </section>
 
-          {/* H2: AI-Powered Facebook Video Transcription */}
+          {/* H2: Facebook Video Transcription */}
           <section className="space-y-4 pt-4 border-t border-border">
             <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <Cpu className="h-6 w-6 text-blue-600" />
-              <span>AI-Powered Facebook Video Transcription</span>
+              <span>Facebook Video Transcription</span>
             </h2>
 
             <p className="text-muted-foreground text-base leading-relaxed">
@@ -291,7 +291,7 @@ export default function FacebookTranscriptPage() {
             <p className="text-muted-foreground text-base leading-relaxed">
               Finally, inspect your completed transcript and select how you wish to export or save the text.
               You can copy the entire script to your clipboard with one click, or download formatted TXT, SRT, or VTT files for immediate editing.
-              You can also toggle the AI summary view whenever you need rapid bullet points for revision or executive briefs.
+              You can also toggle the summary view whenever you need rapid bullet points for revision or executive briefs.
             </p>
           </section>
 
@@ -384,7 +384,7 @@ export default function FacebookTranscriptPage() {
                 </h4>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Standard Facebook videos and short Reels typically transcribe in less than five seconds.
-                  Extended live broadcasts or high-resolution uploads may require a few extra moments if our AI needs to process raw audio from scratch.
+                  Extended live broadcasts or high-resolution uploads may require a few extra moments if our system needs to process raw audio from scratch.
                   In every scenario, the turnaround time is a small fraction of the total video duration.
                 </p>
               </div>

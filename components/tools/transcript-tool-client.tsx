@@ -236,7 +236,7 @@ export function TranscriptToolClient({ platform }: TranscriptToolProps) {
             </h3>
             <p className="text-xs text-muted-foreground">
               {isYouTube
-                ? 'Convert any YouTube video, Short, or playlist clip into text and AI summaries'
+                ? 'Convert any YouTube video, Short, or playlist clip into text and summaries'
                 : 'Convert Facebook videos, Reels, Watch clips, and Live replays into text'}
             </p>
           </div>
@@ -308,7 +308,7 @@ export function TranscriptToolClient({ platform }: TranscriptToolProps) {
               <FileText className="h-3 w-3 text-emerald-500" /> SRT, VTT, TXT
             </Badge>
             <Badge variant="outline" className="gap-1 py-0.5">
-              <Sparkles className="h-3 w-3 text-amber-500" /> AI Summaries
+              <Sparkles className="h-3 w-3 text-amber-500" /> Summaries
             </Badge>
             <Badge variant="outline" className="gap-1 py-0.5">
               <CheckCircle2 className="h-3 w-3 text-blue-500" /> 100% Free · No Sign-Up
@@ -354,7 +354,7 @@ export function TranscriptToolClient({ platform }: TranscriptToolProps) {
                   className="text-xs h-9 font-medium"
                 >
                   <ListOrdered className="h-3.5 w-3.5 mr-1" />
-                  {showSummary ? 'Show Full Transcript' : 'View AI Summary'}
+                  {showSummary ? 'Show Full Transcript' : 'View summary'}
                 </Button>
 
                 <Button

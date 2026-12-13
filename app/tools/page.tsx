@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
   title: 'Free Online Video Transcription Tools | YouTube & Facebook Transcripts',
   description:
-    'Free online video transcription tools. Extract timestamped transcripts, AI summaries, and SRT subtitles from YouTube and Facebook videos in seconds.',
+    'Free online video transcription tools. Extract timestamped transcripts, summaries, and SRT subtitles from YouTube and Facebook videos in seconds.',
   alternates: {
     canonical: '/tools',
   },
@@ -31,24 +31,24 @@ const TOOLS_LIST = [
   {
     title: 'YouTube Transcript Generator',
     description:
-      'Extract timestamped transcripts and AI summaries from any YouTube video, Short, or playlist. Export in TXT, SRT, or VTT.',
+      'Extract timestamped transcripts and summaries from any YouTube video, Short, or playlist. Export in TXT, SRT, or VTT.',
     href: '/tools/youtube-transcript',
     icon: Youtube,
     badge: 'Popular',
     color: 'from-red-600 to-red-700',
     borderColor: 'hover:border-red-500/50',
-    features: ['Videos, Shorts & Playlists', 'Timestamped dialogue', 'SRT / VTT / TXT export', 'AI Bullet Summaries'],
+    features: ['Videos, Shorts & Playlists', 'Timestamped dialogue', 'SRT / VTT / TXT export', 'Bullet Summaries'],
   },
   {
     title: 'Facebook Transcript Generator',
     description:
-      'Transcribe public Facebook videos, Reels, Watch clips, and completed Live broadcast replays with AI speech recognition.',
+      'Transcribe public Facebook videos, Reels, Watch clips, and completed Live broadcast replays with speech recognition.',
     href: '/tools/facebook-transcript',
     icon: Facebook,
-    badge: 'Free AI',
+    badge: 'Free',
     color: 'from-blue-600 to-blue-700',
     borderColor: 'hover:border-blue-500/50',
-    features: ['Videos, Reels & Live Replays', 'Whisper AI fallback', 'SRT / VTT / TXT export', 'No account required'],
+    features: ['Videos, Reels & Live Replays', 'Speech-to-text fallback', 'SRT / VTT / TXT export', 'No account required'],
   },
 ]
 

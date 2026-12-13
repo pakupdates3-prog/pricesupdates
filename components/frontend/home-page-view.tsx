@@ -262,22 +262,6 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
           </section>
         ))}
 
-        <section className="py-10 border-t border-border">
-          <div className="container mx-auto max-w-5xl px-4 grid gap-4 sm:grid-cols-3 text-center">
-            {[
-              { icon: ShieldCheck, t: 'Real specifications', d: 'Specs are read from the manufacturer data, never guessed.' },
-              { icon: TrendingUp, t: 'Prices in your currency', d: 'Reference prices converted for your country and clearly labelled.' },
-              { icon: Clock, t: 'Kept up to date', d: 'New models and price changes are added regularly.' },
-            ].map(({ icon: Icon, t, d }) => (
-              <div key={t} className="rounded-xl border border-border bg-card p-5">
-                <Icon className="h-5 w-5 text-primary mx-auto mb-2" />
-                <h3 className="text-sm font-semibold">{t}</h3>
-                <p className="text-xs text-muted-foreground mt-1">{d}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* Global Interstitial Popup Ad Check */}
         <AdBanner placement="interstitial-popup-ad" />
       </main>
