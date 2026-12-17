@@ -63,9 +63,8 @@ function shape(p: any): HomePost {
 }
 
 async function load(): Promise<{ latest: HomePost[]; sections: HomeSection[] }> {
-  const published = await prisma.post.count({ where: { status: 'PUBLISHED' } })
-  // Until the first post is published, drafts are shown so the page is never empty during setup
-  const base = published > 0 ? { status: 'PUBLISHED' as const } : {}
+  // Only published posts are ever shown to visitors; drafts stay private until you publish them
+  const base = { status: 'PUBLISHED' as const }
 
   const latest = await prisma.post.findMany({ where: base, take: 5, orderBy: { createdAt: 'desc' }, select })
   const sections: HomeSection[] = []
@@ -81,4 +80,4 @@ async function load(): Promise<{ latest: HomePost[]; sections: HomeSection[] }> 
 }
 
 /** Cached for 5 minutes: the home page costs (almost) no database work per visit. */
-export const getHomeData = unstable_cache(load, ['home-data-v1'], { revalidate: 300, tags: ['home'] })
+export const getHomeData = unstable_cache(load, ['home-data-v2'], { revalidate: 300, tags: ['home'] })

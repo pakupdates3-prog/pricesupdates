@@ -21,7 +21,7 @@ export async function GET() {
       slug: r.slug,
       status: r.status,
       hasImage: !!r.featuredImageId,
-      legacy: hasLegacyFabrication(r.content),
+      legacy: hasLegacyFabrication(r.content) || !r.content.includes('id="editorial"'),
     }))
   return NextResponse.json({
     total: items.length,

@@ -17,6 +17,8 @@ import { RecentlyViewedBar } from '@/components/frontend/recently-viewed'
 import { GlobalCountrySwitcher } from '@/components/frontend/global-country-switcher'
 import { getMarketConfig, COUNTRIES_LIST } from '@/lib/localization/country-context'
 import { buildGlobalPricesMatrix, GLOBAL_MARKETS } from '@/lib/price/global-prices'
+import { getShopPrices, applyShopPrices } from '@/lib/shop-prices/store'
+import { requireStaff } from '@/lib/require-admin'
 import { detectProductCategory } from '@/lib/ai/specs-builder'
 import { CategoryArticleRenderer } from '@/components/category-articles/category-article-renderer'
 import { resolveTitleWithYear, resolveContentWithYear } from '@/lib/seo/year-rollover'
@@ -199,6 +201,12 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
     notFound()
   }
 
+  // Drafts and other unpublished posts are private: only a signed-in admin/editor can open them (to preview)
+  if (post.status !== 'PUBLISHED') {
+    const staff = await requireStaff().catch(() => ({ ok: false as const }))
+    if (!staff.ok) notFound()
+  }
+
   // Detect category and branch country
   const primaryCategorySlug = post.categories[0]?.category?.slug
   const category = detectProductCategory(post.title, primaryCategorySlug)
@@ -256,6 +264,11 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
 
   // Calculate 25+ Worldwide Rates Matrix
   const matrix = buildGlobalPricesMatrix(post.content, cleanModel)
+  // real shop prices (Admin > Price Updates) replace the estimate for the countries they were read for; any problem here is ignored
+  try {
+    const shopPrices = await getShopPrices(post.id)
+    if (shopPrices) applyShopPrices(matrix, shopPrices)
+  } catch { /* keep the estimated list */ }
   const activeCountryItem =
     matrix.find((p) => p.isoCode === countryCode || p.code === market.currency) || matrix[0]
 
@@ -387,6 +400,11 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
             category={category}
             market={market}
             countryCode={countryCode}
+            heroPrice={
+              (category === 'mobile-phones' || category === 'laptops') && activeCountryItem?.amountFormatted
+                ? { amount: activeCountryItem.amountFormatted, label: `Price in ${market.name}`, verified: /Official/.test(activeCountryItem.status || ''), note: activeCountryItem.marketNote }
+                : undefined
+            }
           />
 
           {/* Recently Viewed Sticky Bar Log & Tracker */}

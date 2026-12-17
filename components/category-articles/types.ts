@@ -2,6 +2,8 @@ import { ProductCategory } from '@/lib/ai/specs-builder'
 import { MarketConfig } from '@/lib/localization/country-context'
 
 export interface CategoryArticleProps {
+  /** the visitor's country price for the hero box (phones/laptops); when set it replaces the price stored in the article */
+  heroPrice?: { amount: string; label: string; verified: boolean; note?: string }
   post: {
     id: string
     title: string

@@ -488,95 +488,66 @@ export function buildTemplateReplacements(
     replacements['product_image_url'] = 'assets/phone.png'
   }
 
-  // 2. Laptops & MacBooks Replacements
+  // 2. Laptops & MacBooks: ONLY real, sourced values (empty = unknown, the row is removed later)
   else if (category === 'laptops') {
-    replacements['category_specific_overview'] =
-      `${topic} delivers outstanding computational throughput, exceptional battery efficiency, and premium build quality tailored for developers, creative professionals, and executive multitasking.`
-    replacements['headline_value'] = specs.priceLocal || 'PKR 185,000'
-    replacements['headline_scope_variant_dates_or_estimate_basis'] =
-      `Verified local retail market price for standard configuration with official local warranty (${currentDate}).`
-    replacements['processor_model'] = specs.processor || raw['Processor'] || 'Apple M4 Max (3 nm Silicon)'
-    replacements['generation'] = raw['Generation'] || 'Latest Generation High-Performance Architecture'
-    replacements['cpu_cores_and_threads'] = raw['Cores'] || '14/16-Core CPU (High-Performance & Efficiency Cores)'
-    replacements['integrated_gpu'] = raw['Integrated GPU'] || 'Apple Silicon Integrated Neural & Graphics Engine'
-    replacements['dedicated_gpu_and_vram'] = specs.gpu || raw['GPU'] || '40-Core GPU'
-    replacements['operating_system'] = specs.os || raw['OS'] || 'macOS'
-    replacements['installed_ram'] = specs.ram || raw['RAM'] || '48 GB LPDDR5X'
-    replacements['ram_type'] = 'LPDDR5X Unified Memory'
-    replacements['maximum_ram'] = 'Up to 128 GB'
-    replacements['ram_upgradeability'] = 'Unified Memory Architecture'
-    replacements['ssd_capacity'] = specs.storage || raw['Storage'] || '1 TB High-Speed Apple NVMe'
-    replacements['ssd_interface'] = 'PCIe Gen 4.0 x4 High-Speed NVMe'
-    replacements['storage_expansion'] = 'Thunderbolt 5 External NVMe Support'
-    replacements['display_size'] = specs.displaySize || specs.display || '16.2 inches'
-    replacements['resolution'] = specs.displayRes || '3456 x 2234 Liquid Retina XDR'
-    replacements['panel_type'] = 'Liquid Retina XDR Mini-LED'
-    replacements['refresh_rate'] = specs.displayRefresh || '120Hz'
-    replacements['brightness_nits'] = '1000 nits sustained, 1600 nits peak'
-    replacements['color_gamut'] = '100% DCI-P3 Wide Color'
-    replacements['keyboard_layout'] = 'Backlit Magic Keyboard with Touch ID'
-    replacements['backlight'] = 'White LED Backlit with Ambient Sensor'
-    replacements['touchpad'] = 'Force Touch Trackpad'
-    replacements['webcam'] = '12MP Center Stage Camera'
-    replacements['battery_capacity_wh'] = specs.battery || '100 Wh Lithium-Polymer Battery'
-    replacements['battery_test_runtime'] = 'Up to 24 hours video playback / 16 hours wireless web'
-    replacements['adapter_wattage'] = raw['Adapter'] || '140W USB-C'
-    replacements['usb_a_ports'] = 'Thunderbolt / USB4 / USB-C'
-    replacements['usb_c_and_thunderbolt'] = '3x Thunderbolt 5 (USB-C) Ports'
-    replacements['hdmi'] = 'HDMI 2.1 Full-Size Output'
-    replacements['card_reader'] = 'SDXC Card Slot'
-    replacements['audio_jack'] = '3.5mm Headphone Jack'
-    replacements['wifi_and_bluetooth'] = 'Wi-Fi 6E (802.11ax) + Bluetooth 5.3'
-    replacements['weight_kg'] = specs.weight || '2.14 kg'
-    replacements['dimensions'] = specs.dimensions || '355.7 x 248.1 x 16.8 mm'
-    replacements['chassis_material'] = specs.build || raw['Chassis'] || 'Aluminum Unibody'
-    replacements['exact_sku'] = raw['SKU'] || `${topic.replace(/\s+/g, '-').toUpperCase()}-PK`
-    replacements['condition'] = 'Brand New Sealed in Box'
-    replacements['warranty_provider'] = '1 Year Local Vendor / Authorized Manufacturer Warranty'
-
-    // Comparison rows
-    replacements['comparison_1_model_and_sku'] = 'Dell XPS 15 / Inspiron 16'
-    replacements['comparison_1_price_pkr'] = 'PKR 245,000'
-    replacements['comparison_1_cpu'] = 'Intel Core i7-13700H'
-    replacements['comparison_1_gpu'] = 'RTX 4050 6GB'
-    replacements['comparison_1_ram_and_ssd'] = '16GB DDR5 / 512GB SSD'
-    replacements['comparison_1_warranty'] = '1 Year Official Warranty'
-
-    replacements['comparison_2_model_and_sku'] = 'HP Pavilion Plus / Envy 16'
-    replacements['comparison_2_price_pkr'] = 'PKR 195,000'
-    replacements['comparison_2_cpu'] = 'AMD Ryzen 7 7840HS'
-    replacements['comparison_2_gpu'] = 'Radeon 780M / RTX 4050'
-    replacements['comparison_2_ram_and_ssd'] = '16GB DDR5 / 1TB SSD'
-    replacements['comparison_2_warranty'] = '1 Year Official Warranty'
-
-    replacements['comparison_3_model_and_sku'] = 'Lenovo Legion 5 / ThinkPad E16'
-    replacements['comparison_3_price_pkr'] = 'PKR 210,000'
-    replacements['comparison_3_cpu'] = 'Intel Core i7-13620H'
-    replacements['comparison_3_gpu'] = 'RTX 4060 8GB'
-    replacements['comparison_3_ram_and_ssd'] = '16GB DDR5 / 1TB SSD'
-    replacements['comparison_3_warranty'] = '1 Year Official Warranty'
-
-    // Editorial sections
-    replacements['performance_for_the_intended_workload_content'] =
-      `Under sustained synthetic benchmarks (Cinebench R23, Geekbench 6) and real-world compilation tasks, the ${topic} maintains top-tier multi-core scores without aggressive thermal downclocking. Graphic rendering in Premiere Pro and Blender leverages dedicated hardware encoding for swift export speeds.`
-    replacements['display_and_keyboard_experience_content'] =
-      `The display offers deep contrast and 100% sRGB fidelity, ensuring color accuracy for photography and content generation. Key travel measures a comfortable 1.5mm with tactile feedback, making long typing and programming sessions effortless.`
-    replacements['cooling_noise_and_sustained_performance_content'] =
-      `Dual high-static pressure fans combined with multi-channel copper heatpipes maintain chassis palm-rest temperatures below 34°C even under 100% load. Fan acoustic profiles stay unobtrusive in standard balanced operating modes.`
-    replacements['battery_test_conditions_and_portability_content'] =
-      `Tested at 150 nits display brightness with Wi-Fi connected, web browsing and video conferencing yielded an impressive 7.5 to 9 hours of real battery life, making it a reliable road-warrior workstation.`
-    replacements['upgrade_options_and_buying_verdict_content'] =
-      `With accessible SO-DIMM RAM slots and an additional NVMe slot, ${topic} provides future-proof expandability. It represents an exceptional price-to-performance investment for software developers, university students, and creative freelancers.`
-
-    replacements['supported_strength_1'] = 'Outstanding compute efficiency and thermal dissipation under sustained workloads'
-    replacements['supported_strength_2'] = 'Generous port selection including Thunderbolt/USB4 and full-size HDMI'
-    replacements['documented_limitation_1'] = 'Chassis weight requires a dedicated padded laptop backpack for daily commute'
-    replacements['documented_limitation_2'] = 'Speakers emphasize mid-tones with modest sub-bass response'
-
-    replacements['faq_1_answer'] = `The price for this configuration of ${topic} in Pakistan is approximately ${specs.priceLocal || 'PKR 185,000'} through verified authorized computer distributors.`
-    replacements['faq_2_answer'] = `Yes, memory and storage are user-upgradeable. It features accessible DDR5 SO-DIMM slots and an additional M.2 PCIe NVMe slot.`
-    replacements['faq_3_answer'] = `Yes, it comes with a factory genuine licensed copy of Windows 11 / macOS with active security updates.`
-    replacements['faq_4_answer'] = `Standard retail units include a 1-year local manufacturer warranty covering hardware replacement and servicing.`
+    const val = (...v: Array<string | undefined>) => v.find((x) => x && x.trim()) || ''
+    const priceKnown = hasKnownPrice(raw)
+    replacements['pakistan_price'] = priceKnown ? val(specs.priceLocal) : 'Not announced yet'
+    replacements['headline_value'] = replacements['pakistan_price']
+    replacements['price_status'] = priceKnown
+      ? raw['Price in Pakistan']
+        ? 'Reported local price'
+        : 'Estimated from the international price'
+      : 'Check local dealers'
+    replacements['processor_model'] = val(specs.processor)
+    replacements['generation'] = ''
+    replacements['cpu_cores_and_threads'] = val(raw['CPU Cores'])
+    replacements['integrated_gpu'] = val(raw['Integrated GPU'], specs.gpu)
+    replacements['dedicated_gpu_and_vram'] = val(specs.gpu)
+    replacements['operating_system'] = val(specs.os)
+    replacements['installed_ram'] = val(specs.ram)
+    replacements['ram_type'] = val(raw['RAM Type'])
+    replacements['maximum_ram'] = val(raw['Max RAM'])
+    replacements['ram_upgradeability'] = ''
+    replacements['ssd_capacity'] = val(specs.storage)
+    replacements['ssd_interface'] = val(raw['Storage Interface'])
+    replacements['storage_expansion'] = ''
+    replacements['display_size'] = val(specs.displaySize)
+    replacements['resolution'] = val(specs.displayRes)
+    replacements['panel_type'] = val(raw['Panel Type'])
+    replacements['refresh_rate'] = val(specs.displayRefresh)
+    replacements['brightness_nits'] = val(raw['Brightness'])
+    replacements['color_gamut'] = val(raw['Color Gamut'])
+    replacements['keyboard_layout'] = val(raw['Keyboard'])
+    replacements['backlight'] = ''
+    replacements['touchpad'] = val(raw['Touchpad'])
+    replacements['webcam'] = val(raw['Webcam'])
+    replacements['battery_capacity_wh'] = val(specs.battery)
+    replacements['battery_test_runtime'] = ''
+    replacements['adapter_wattage'] = val(raw['Adapter'])
+    replacements['usb_a_ports'] = val(raw['USB-A Ports'])
+    replacements['usb_c_and_thunderbolt'] = val(raw['USB-C / Thunderbolt'])
+    replacements['hdmi'] = val(raw['HDMI'])
+    replacements['card_reader'] = val(raw['Card Reader'])
+    replacements['audio_jack'] = val(raw['Audio Jack'])
+    replacements['wifi_and_bluetooth'] = val(specs.connectivity)
+    replacements['weight_kg'] = val(specs.weight)
+    replacements['dimensions'] = val(specs.dimensions)
+    replacements['chassis_material'] = val(raw['Material'])
+    replacements['condition'] = ''
+    replacements['warranty_provider'] = val(raw['Warranty'])
+    replacements['exact_sku'] = ''
+    replacements['product_image_url'] = 'assets/laptop.png'
+    const bits: string[] = []
+    if (specs.processor) bits.push('the ' + specs.processor.replace(/\s*\(.*?\)\s*$/, '') + ' processor')
+    if (specs.gpu) bits.push(specs.gpu + ' graphics')
+    if (specs.ram) bits.push(specs.ram + ' of memory')
+    if (specs.displaySize) bits.push('a ' + specs.displaySize + ' display')
+    const rel = raw['Announced'] ? ' It was announced in ' + raw['Announced'] + '.' : ''
+    replacements['short_info'] =
+      (bits.length ? topic + ' comes with ' + bits.join(', ') + '.' : topic + ' specifications are listed below.') +
+      rel +
+      ' The tables below list every specification that the sources provide.'
   }
 
   // 3. Cars & Automobiles (PakWheels) Replacements
@@ -1320,7 +1291,7 @@ export function buildTemplateReplacements(
  * Mobile pages: remove everything that has no real data behind it (empty rows, empty cards, demo
  * leftovers, the template's own illustrative price tables). Nothing is invented to fill a gap.
  */
-function pruneMobileTemplate(html: string, keepWorldwide: boolean): string {
+function pruneProductTemplate(html: string, keepWorldwide: boolean): string {
   const $ = cheerio.load(html, null, false)
   // demo leftovers
   $('dialog, textarea, script').remove()
@@ -1363,8 +1334,12 @@ function pruneMobileTemplate(html: string, keepWorldwide: boolean): string {
   $('.price-number').each((_, el) => {
     if (!$(el).text().trim()) $(el).closest('.price-panel').remove()
   })
+  $('.hero-copy .eyebrow').each((_, el) => {
+    const parts = $(el).text().split('·').map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && !/^[\s/]*$/.test(x))
+    $(el).text(parts.join(' · ').replace(/\s*\/\s*$/, '').replace(/^\s*\/\s*/, ''))
+  })
   $('.eyebrow').each((_, el) => {
-    const t = $(el).text().replace(/[\s/·]|Mobile price guide/gi, '')
+    const t = $(el).text().replace(/[\s/·]|(?:Mobile|Laptop) price guide/gi, '')
     if (!t) $(el).remove()
   })
   $('small').each((_, el) => {
@@ -1402,22 +1377,22 @@ export function renderCategoryTemplateHtml(
     html = html.replace(placeholder, val)
   }
 
-  const mobileHasPrice = cat === 'mobile-phones' && hasKnownPrice(specs.extraAttributes || {})
-  if (cat === 'mobile-phones') {
+  const mobileHasPrice = (cat === 'mobile-phones' || cat === 'laptops') && hasKnownPrice(specs.extraAttributes || {})
+  if (cat === 'mobile-phones' || cat === 'laptops') {
     html = html.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '')
-    html = pruneMobileTemplate(html, mobileHasPrice)
+    html = pruneProductTemplate(html, mobileHasPrice)
   }
 
   // 3. For Mobile Phones & Laptops: Embed the 22-Country Worldwide Price Table
   // User explicitly instructed: "ye jo image de rha hoon ye sirf mobile / laptop me ye table update karna bus"
-  if (cat === 'laptops' || mobileHasPrice) {
+  if (mobileHasPrice) {
     const globalPricesMatrixHtml = generateMultiCountryPricesTableHtml(
       cleanTopic,
       specs.globalPrices || buildGlobalPricesMatrix(specs.priceLocal || '', cleanTopic),
       'price'
     )
 
-    if (cat === 'mobile-phones' && html.includes('<section class="section" id="pros-cons"')) {
+    if ((cat === 'mobile-phones' || cat === 'laptops') && html.includes('<section class="section" id="pros-cons"')) {
       html = html.replace('<section class="section" id="pros-cons"', `${globalPricesMatrixHtml}\n<section class="section" id="pros-cons"`)
     } else if (html.includes('<section id="field-notes">')) {
       html = html.replace(

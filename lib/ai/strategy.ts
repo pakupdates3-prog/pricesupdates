@@ -866,7 +866,7 @@ function usableKey(apiKey?: string): string | null {
 }
 
 /** One Gemini call. If the configured model no longer exists, tries the fallbacks. */
-async function runGemini(prompt: string, key: string): Promise<string> {
+export async function runGemini(prompt: string, key: string): Promise<string> {
   const genAI = new GoogleGenerativeAI(key)
   const names = [geminiModelName(), ...MODEL_FALLBACKS.filter((m) => m !== geminiModelName())]
   let lastErr: unknown

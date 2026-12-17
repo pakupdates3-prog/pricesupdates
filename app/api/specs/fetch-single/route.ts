@@ -2,6 +2,7 @@ import path from 'path'
 import { optimizeAndConvertToWebp } from '@/lib/media/image-processor'
 import { persistUpload } from '@/lib/media/storage'
 import { requireStaff } from '@/lib/require-admin'
+import { autoCompareForPost } from '@/lib/compare/generate'
 import { NextResponse } from 'next/server'
 import axios from 'axios'
 import * as cheerio from 'cheerio'
@@ -23,7 +24,10 @@ import { generateAndStoreDeviceImage } from '@/lib/media/ai-image'
 import { generateStudioThumbnail, fetchDevicePhotosAndConvertToWebp } from '@/lib/media/thumbnail-generator'
 import { createSlug } from '@/lib/utils'
 import { parseGsmarenaSpecs, normalizeGsmarenaSpecs, countRealSpecs } from '@/lib/specs/gsmarena'
-import { mergeMissingSpecs, hasLegacyFabrication } from '@/lib/specs/merge'
+import { fetchLaptopSpecs, countRealLaptopSpecs } from '@/lib/specs/laptop'
+import { gsmGet, gsmCooldownLeftMs, gsmCooldownText } from '@/lib/specs/gsm-guard'
+import { researchAndWrite } from '@/lib/ai/enrich'
+import { mergeMissingSpecs, mergeEditorialAndPrice, hasLegacyFabrication } from '@/lib/specs/merge'
 import { checkIsDuplicate, recordDuplicateNotification, normalizeTitleForComparison } from '@/lib/content/duplicate-detector'
 import { extractLocalEntitiesAndWords } from '@/lib/ai/strategy'
 
@@ -158,6 +162,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'modelName or specUrl is required' }, { status: 400 })
     }
 
+    const providedSpecs: Record<string, string> | null =
+      body.specs && typeof body.specs === 'object' && !Array.isArray(body.specs)
+        ? Object.fromEntries(
+            Object.entries(body.specs as Record<string, unknown>)
+              .map(([k, v]) => [String(k).slice(0, 60), String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 600)])
+              .filter(([, v]) => v)
+          )
+        : null
+
+    const extraRows: { label: string; value: string }[] = Array.isArray(body.extraRows)
+      ? body.extraRows
+          .map((r: any) => ({ label: String(r?.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), value: String(r?.value ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) }))
+          .filter((r: { label: string; value: string }) => r.label && r.value)
+          .slice(0, 120)
+      : []
+
     const cleanModelName = cleanModelNameOnly(modelName || '') || 'Product'
     const category: ProductCategory = detectProductCategory(cleanModelName, explicitCategory)
 
@@ -195,7 +215,16 @@ export async function POST(req: Request) {
 
     // If non-mobile or if user entered a custom product (laptop, battery, car, etc.),
     // run universal search across Google top 10 / top 20
-    if (category !== 'mobile-phones' || !targetUrl) {
+    if (category === 'laptops') {
+      const lp = await fetchLaptopSpecs(cleanModelName, specUrl || undefined)
+      Object.assign(rawSpecs, lp.specs)
+      if (countRealLaptopSpecs(rawSpecs) < 4) {
+        return NextResponse.json(
+          { success: false, error: `No real specifications could be read for "${cleanModelName}" (${lp.warnings[0] || 'pages blocked or model not found'}). Nothing was saved.` },
+          { status: 422 }
+        )
+      }
+    } else if (!providedSpecs && (category !== 'mobile-phones' || !targetUrl)) {
       const extracted = await crawlAndExtractProduct(cleanModelName, category, targetUrl)
       Object.assign(rawSpecs, extracted.rawSpecs)
       if (extracted.imageUrl && !scrapedImage) scrapedImage = extracted.imageUrl
@@ -204,12 +233,16 @@ export async function POST(req: Request) {
       }
     }
 
-    // For mobile phones with direct or discoverable GSMArena link
-    if (category === 'mobile-phones') {
+    // Specs supplied by the caller (CSV / dataset import): used as they are, no website is contacted
+    if (category === 'mobile-phones' && providedSpecs) {
+      Object.assign(rawSpecs, providedSpecs)
+      if (rawSpecs['Internal'] && !rawSpecs['Storage']) rawSpecs['Storage'] = rawSpecs['Internal']
+      if (rawSpecs['Chipset'] && !rawSpecs['Processor']) rawSpecs['Processor'] = rawSpecs['Chipset']
+    } else if (category === 'mobile-phones') {
       if (!targetUrl) {
         try {
           const searchUrl = `https://www.gsmarena.com/res.php3?sSearch=${encodeURIComponent(cleanModelName)}`
-          const searchRes = await axios.get(searchUrl, {
+          const searchRes = await gsmGet(searchUrl, {
             headers: {
               'User-Agent':
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
@@ -228,7 +261,7 @@ export async function POST(req: Request) {
 
       if (targetUrl && isSafeUrl(targetUrl)) {
         try {
-          const pageRes = await axios.get(targetUrl, {
+          const pageRes = await gsmGet(targetUrl, {
             headers: {
               'User-Agent':
                 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
@@ -282,10 +315,26 @@ export async function POST(req: Request) {
     }
 
     if (category === 'mobile-phones' && countRealSpecs(rawSpecs) < 3) {
+      if (gsmCooldownLeftMs() > 0) {
+        return NextResponse.json(
+          { success: false, cooldown: true, error: `GSMArena asked us to wait (about ${gsmCooldownText()} left). Nothing was saved. Import from a CSV file meanwhile, or try again later.` },
+          { status: 429 }
+        )
+      }
       return NextResponse.json(
         { success: false, error: `No real specifications could be read for "${cleanModelName}" (source blocked or model not found). Nothing was saved.` },
         { status: 422 }
       )
+    }
+
+    // Full research pipeline (web research -> NLP words per heading -> short editorial sections, and prices
+    // that several sites agree on). Runs for every import, and for repairs of existing posts.
+    let researchWarnings: string[] = []
+    if (category !== 'celebrities' && body.research !== false) {
+      const r = await researchAndWrite(scrapedTitle, category, rawSpecs)
+      researchWarnings = r.warnings
+      if (r.sections.length > 0) competitorSections = r.sections
+      if (r.localPrice && !rawSpecs['Price in Pakistan']) rawSpecs['Price in Pakistan'] = `PKR ${r.localPrice.toLocaleString('en-US')}`
     }
 
     // Deduplicate and assemble canonical specifications for the specific category
@@ -298,27 +347,31 @@ export async function POST(req: Request) {
     canonicalSpecs.nlpKeywords = nlpWords
 
     const nlpClusterHtml = nlpWords && nlpWords.length > 0 ? `
-<!-- NLP Semantic Entities & Keyword Cluster -->
-<div class="my-6 p-4 rounded-2xl border border-primary/20 bg-primary/5 space-y-3">
-  <div class="flex items-center justify-between">
-    <div class="flex items-center gap-2">
-      <span class="text-sm">🧠</span>
-      <span class="text-xs font-bold text-foreground">NLP Semantic Entities &amp; Search Keyword Clusters</span>
-    </div>
-    <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
-      ${nlpWords.length} Verified NLP Terms
-    </span>
+<section class="my-6 p-4 rounded-2xl border border-primary/20 bg-primary/5 space-y-3">
+  <h2 class="text-sm font-bold text-foreground">Related searches</h2>
+  <div class="flex flex-wrap gap-1.5">
+    ${nlpWords.slice(0, 32).map(w => `<span class="px-2 py-0.5 rounded-md bg-background border text-[11px] font-medium text-foreground">${String(w).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))}</span>`).join('')}
   </div>
-  <p class="text-[11px] text-muted-foreground">
-    High-relevance contextual entities, technical vocabulary, and LSI keyword signals extracted from competitor and market data.
-  </p>
-  <div class="flex flex-wrap gap-1.5 pt-1">
-    ${nlpWords.slice(0, 32).map(w => `<span class="px-2 py-0.5 rounded-md bg-background border text-[11px] font-medium text-foreground">${w}</span>`).join('')}
-  </div>
-</div>` : ''
+</section>` : ''
 
     // Generate category-specific standard components using unified 11 category templates
     let tablesHtml = generateFullSpecificationTablesHtml(scrapedTitle, canonicalSpecs, 'PKR', category)
+
+    // More specifications: rows the other sites had that the standard tables do not show
+    if (extraRows.length && tablesHtml.includes('id="specifications"')) {
+      const flat = (t: string) => t.toLowerCase().replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/[^a-z0-9]+/g, '')
+      const have = flat(tablesHtml)
+      const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
+      const rows = extraRows.filter((r) => {
+        const v = flat(r.value)
+        return v.length < 4 ? !have.includes(flat(r.label) + v) : !have.includes(v)
+      })
+      if (rows.length) {
+        const grp = `<div class="spec-group"><h3>More specifications</h3><table class="spec-table" aria-label="More specifications"><tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${esc(r.value)}</td></tr>`).join('')}</tbody></table></div>`
+        const at = tablesHtml.indexOf('</section>', tablesHtml.indexOf('id="specifications"'))
+        if (at > 0) tablesHtml = tablesHtml.slice(0, at) + grp + tablesHtml.slice(at)
+      }
+    }
 
     // Generate or attach official studio thumbnail & multi-angle WebP device photos
     // User constraint: Celebrities MUST NOT have photos/images (strictly financial/career intelligence)
@@ -422,10 +475,11 @@ export async function POST(req: Request) {
     // A picture slot that never got a real image is removed instead of leaving an empty/placeholder src
     tablesHtml = tablesHtml.replace(/<figure class="product-art">\s*<img[^>]*src="(?:\/?assets\/[^"]*|)"[^>]*>\s*<\/figure>/gi, '')
 
-    // Full standardized content body (Category Template + NLP Keyword Cluster)
+    // Full standardized content body (Category Template + the keyword cluster, shown under a neutral heading)
     const fullContentHtml = `
 ${tablesHtml}
 
+${nlpClusterHtml}
 `.trim()
 
     // =====================================================================
@@ -450,9 +504,10 @@ ${tablesHtml}
         mode = 'regenerated'
       } else {
         const m = mergeMissingSpecs(dupOld.content, fullContentHtml)
-        added = [...m.added, ...m.filled]
+        const e = mergeEditorialAndPrice(m.html, fullContentHtml)
+        added = [...m.added, ...m.filled, ...e.added]
         if (added.length) {
-          nextContent = m.html
+          nextContent = e.html
           mode = 'merged'
         }
       }
@@ -484,7 +539,7 @@ ${tablesHtml}
         isDuplicate: true,
         title: dupOld.title,
         existingPost: dupExisting,
-        merged: { mode, added, count: added.length, imageAdded: needsImage },
+        merged: { mode, added, count: added.length, imageAdded: needsImage, research: researchWarnings },
         message:
           mode === 'regenerated'
             ? `"${dupOld.title}" already existed with template/placeholder data; it was rebuilt from the real source specs (status unchanged).`
@@ -749,9 +804,16 @@ ${tablesHtml}
       }
     }
 
+    // Comparisons for the new article (drafts unless both articles are published). Never blocks the import.
+    let comparisonsMade = 0
+    if (savedPost && body.autoCompare !== false && (category === 'mobile-phones' || category === 'laptops')) {
+      comparisonsMade = await autoCompareForPost(savedPost.id, __auth.userId, 3)
+    }
+
     return NextResponse.json({
       success: true,
       title: scrapedTitle,
+      comparisonsMade,
       category,
       post: savedPost
         ? {
@@ -762,6 +824,7 @@ ${tablesHtml}
           }
         : null,
       thumbnail: thumbnailResult,
+      researchWarnings,
       specs: canonicalSpecs,
       content: fullContentHtml,
     })

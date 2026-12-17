@@ -29,6 +29,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
+import { PriceSourcesCard } from '@/components/admin/price-sources-card'
 import { Progress } from '@/components/ui/progress'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useToast } from '@/components/ui/toaster'
@@ -48,9 +49,13 @@ const TYPE_LABELS: Record<string, string> = {
   watch: 'Watches & Bands',
   audio: 'Earbuds & Audio',
   other: 'Accessories / Other',
+  laptop: 'Laptops',
 }
-function deviceType(name: string): string {
+function deviceType(name: string, category = 'mobile-phones'): string {
   const n = (name || '').toLowerCase()
+  if (category === 'laptops') {
+    return /\b(bag|backpack|sleeve|charger|adapter|mouse|keyboard|dock|stand|cable|cooler|skin|cover|case|monitor|printer)\b/.test(n) ? 'other' : 'laptop'
+  }
   if (/\b(buds\d*|airpods|earbuds|earphones?|headphones?|freebuds|pods|neckband|speaker)\b/.test(n)) return 'audio'
   if (/\b(watch|smartwatch|band|gear\s?s\d?|galaxy\s?fit|fit\d?)\b/.test(n)) return 'watch'
   if (/\b(ipad|tab|tablet|pad|matepad|mediapad)\b/.test(n)) return 'tablet'
@@ -96,9 +101,13 @@ export default function SpecsImporterPage() {
   const [typeFilter, setTypeFilter] = React.useState<string>('all')
   const [listPage, setListPage] = React.useState(1)
   React.useEffect(() => setListPage(1), [typeFilter])
+  const [hideDone, setHideDone] = React.useState(true)
   const visibleDevices = React.useMemo(
-    () => (typeFilter === 'all' ? devices : devices.filter((d) => deviceType(d.name) === typeFilter)),
-    [devices, typeFilter]
+    () => {
+      const typed = typeFilter === 'all' ? devices : devices.filter((d) => deviceType(d.name, bulkCategory) === typeFilter)
+      return hideDone ? typed.filter((d) => d.status !== 'SUCCESS' && d.status !== 'DUPLICATE') : typed
+    },
+    [devices, typeFilter, bulkCategory, hideDone]
   )
   const pageCount = Math.max(1, Math.ceil(visibleDevices.length / LIST_PAGE_SIZE))
   const pageDevices = React.useMemo(
@@ -107,7 +116,7 @@ export default function SpecsImporterPage() {
   )
   const typeCounts = React.useMemo(() => {
     const c: Record<string, number> = {}
-    for (const d of devices) c[deviceType(d.name)] = (c[deviceType(d.name)] || 0) + 1
+    for (const d of devices) c[deviceType(d.name, bulkCategory)] = (c[deviceType(d.name, bulkCategory)] || 0) + 1
     return c
   }, [devices])
   const [selectedUrls, setSelectedUrls] = React.useState<Set<string>>(new Set())
@@ -382,7 +391,12 @@ export default function SpecsImporterPage() {
     }
     setScanning(true)
     stopScanRef.current = false
+    // remember what is already done: the list on screen and the list saved for this link
     const known = new Map<string, DiscoveredDevice>(devices.map((d) => [d.url, d]))
+    try {
+      const saved = JSON.parse(localStorage.getItem(queueKey(bulkCategory, categoryUrl)) || 'null')
+      if (saved && Array.isArray(saved.devices)) for (const d of saved.devices) if (!known.has(d.url)) known.set(d.url, d)
+    } catch {}
     const collected: DiscoveredDevice[] = []
     const seen = new Set<string>()
     const pageCap = scanPages === 0 ? 100 : scanPages
@@ -416,12 +430,36 @@ export default function SpecsImporterPage() {
         url = data.nextUrl
         await new Promise((r) => setTimeout(r, 500))
       }
+      // Skip what is already on the site (checked against the database, so it works from any link or browser)
+      let alreadyOnSite = 0
+      try {
+        const pending = collected.filter((d) => d.status !== 'SUCCESS' && d.status !== 'DUPLICATE')
+        if (pending.length) {
+          const r = await fetch('/api/specs/check-existing', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ names: pending.map((d) => d.name) }),
+          })
+          const j = await r.json()
+          if (r.ok && Array.isArray(j.existing)) {
+            const have = new Set<string>(j.existing)
+            for (const d of collected) {
+              if (d.status !== 'SUCCESS' && d.status !== 'DUPLICATE' && have.has(d.name)) {
+                d.status = 'SUCCESS'
+                alreadyOnSite++
+              }
+            }
+            setDevices([...collected])
+          }
+        }
+      } catch {}
+      const fresh = collected.filter((d) => d.status !== 'SUCCESS' && d.status !== 'DUPLICATE').length
       setTypeFilter('all')
       setListPage(1)
       setSelectedUrls(new Set(collected.filter((d) => d.status !== 'SUCCESS' && d.status !== 'DUPLICATE').map((d) => d.url)))
       toast({
         title: 'Category Scanned',
-        description: `Found ${collected.length} items in total (${pagesDone} page(s)). Nothing is lost: the list is saved and you can import 50 at a time.`,
+        description: `Found ${collected.length} items (${pagesDone} page(s)). ${alreadyOnSite} are already on your site and are skipped; ${fresh} new ones are selected and ready.`,
         variant: 'success',
       })
     } catch (err: any) {
@@ -489,7 +527,15 @@ export default function SpecsImporterPage() {
             }),
           })
           const resData = await res.json()
-          if (!res.ok) throw new Error(resData.error || 'Failed to import')
+          if (!res.ok) {
+            if (res.status === 429 || resData.cooldown) {
+              setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'IDLE' } : d)))
+              setBulkLogs((prev) => [`⛔ Source site asked us to wait. Stopped on purpose: ${resData.error || 'cooldown'}`, ...prev.slice(0, 40)])
+              stopped = true
+              break
+            }
+            throw new Error(resData.error || 'Failed to import')
+          }
           if (resData.isDuplicate && resData.merged) {
             const mg = resData.merged
             setDevices((prev) => prev.map((d) => (d.url === dev.url ? { ...d, status: 'SUCCESS' } : d)))
@@ -540,6 +586,23 @@ export default function SpecsImporterPage() {
   }
 
   // Handler: Save Persistent 5 Sources
+  // From the price-sources card: put the chosen websites into the list below and save it at once.
+  const hostOfUrl = (u: string) => { try { return new URL(u.trim()).hostname.replace(/^www\./, '').toLowerCase() } catch { return '' } }
+  const addPriceSources = async (urls: string[]) => {
+    const have = new Set(sources.map(hostOfUrl).filter(Boolean))
+    const fresh = urls.filter((u) => { const h = hostOfUrl(u); if (!h || have.has(h)) return false; have.add(h); return true })
+    if (fresh.length === 0) { toast({ title: 'Already in the list', description: 'Those websites are already in the list below.' }); return }
+    const next = [...sources.filter((s) => s.trim()), ...fresh]
+    setSources(next)
+    try {
+      const res = await fetch('/api/specs/saved-sources', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ category: categoryForSources, sources: next }) })
+      if (!res.ok) throw new Error('Failed to save source websites')
+      toast({ title: 'Added and saved', description: `${fresh.length} website(s) added to ${categoryForSources.replace('-', ' ')} sources.`, variant: 'success' })
+    } catch (err: any) {
+      toast({ title: 'Added here, but not saved', description: err.message + ' Press the Save button below.', variant: 'destructive' })
+    }
+  }
+
   const handleSaveSources = async () => {
     try {
       setSavingSources(true)
@@ -1313,6 +1376,10 @@ export default function SpecsImporterPage() {
                         </select>
                       </div>
                       <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
+                        Hide items already imported
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
                         <input type="checkbox" checked={autoContinue} onChange={(e) => setAutoContinue(e.target.checked)} disabled={bulkImporting} />
                         Auto-continue every
                         <Input
@@ -1413,7 +1480,7 @@ export default function SpecsImporterPage() {
                             disabled={bulkImporting}
                             onClick={() => {
                               setTypeFilter(t)
-                              setSelectedUrls(new Set(devices.filter((d) => deviceType(d.name) === t).map((d) => d.url)))
+                              setSelectedUrls(new Set(devices.filter((d) => deviceType(d.name, bulkCategory) === t).map((d) => d.url)))
                             }}
                           >
                             {TYPE_LABELS[t] || t} ({n})
@@ -1520,6 +1587,7 @@ export default function SpecsImporterPage() {
 
         {/* ================= TAB 3: SAVED SOURCES ================= */}
         <TabsContent value="sources" className="space-y-6">
+          <PriceSourcesCard existingHosts={sources.map(hostOfUrl).filter(Boolean)} targetLabel={categoryForSources.replace('-', ' ')} onAdd={addPriceSources} />
           <Card className="max-w-3xl">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">

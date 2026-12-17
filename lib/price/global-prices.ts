@@ -216,7 +216,8 @@ export function hasKnownPrice(raw: Record<string, string>): boolean {
 
 export function buildGlobalPricesMatrix(
   input: string | Array<{ amount: number; currencyCode: string }>,
-  productTitle = ''
+  productTitle = '',
+  kind: 'phone' | 'laptop' = 'phone'
 ): CountryPriceItem[] {
   const knownPrices: Record<string, number> = {}
 
@@ -266,10 +267,10 @@ export function buildGlobalPricesMatrix(
         marketNote = 'Official Verified Retail (PTA Approved & Taxes Included)'
       } else {
         // Estimate Pakistan retail by adding PTA tax & duties to base USD
-        const dutyFactor = baseUsd > 600 ? 1.48 : (baseUsd > 300 ? 1.35 : 1.20)
+        const dutyFactor = kind === 'laptop' ? 1.12 : baseUsd > 600 ? 1.48 : (baseUsd > 300 ? 1.35 : 1.20)
         localAmount = Math.round(baseUsd * 278 * dutyFactor)
         isOfficial = false
-        marketNote = 'Estimated retail (import duties and PTA tax assumed)'
+        marketNote = kind === 'laptop' ? 'Estimated retail (import duty and sales tax assumed)' : 'Estimated retail (import duties and PTA tax assumed)'
       }
     } else if (market.code === 'USD') {
       // USA: Always clean international USD MSRP

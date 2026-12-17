@@ -19,7 +19,7 @@ import { CheckCircle, Info, Layers, Tag, BookOpen } from 'lucide-react'
 function BoldText({ text, bold }: { text: string; bold: string[] }) {
   const terms = Array.from(new Set(bold.filter((b) => b.length > 1))).sort((a, b) => b.length - a.length)
   if (terms.length === 0) return <>{text}</>
-  const esc = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\export function CategoryArticleRenderer({'))
+  const esc = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const parts = text.split(new RegExp('(' + esc.join('|') + ')', 'g'))
   return (
     <>
@@ -35,11 +35,22 @@ export function CategoryArticleRenderer({
   category,
   market,
   countryCode,
+  heroPrice,
 }: CategoryArticleProps) {
   // Parse and adapt content to typed category structure
   const data: ParsedCategoryData = useMemo(() => {
-    return adaptPostToCategoryData(post, category, market)
-  }, [post, category, market])
+    const d = adaptPostToCategoryData(post, category, market)
+    // Outside Pakistan the article's Pakistan-only parts (PKR price table, PTA tax) are replaced by the visitor's own country price
+    if (heroPrice && String(countryCode || '').toUpperCase() !== 'PK') {
+      d.priceBreakdown = {
+        title: heroPrice.label,
+        subtitle: heroPrice.note,
+        rows: [{ component: 'Starting price', price: heroPrice.amount, scope: heroPrice.verified ? 'Current shop price' : 'Estimated: reference price converted at a fixed rate', status: heroPrice.verified ? 'Verified' : 'Estimated' }],
+      }
+      d.ptaBreakdown = undefined
+    }
+    return d
+  }, [post, category, market, heroPrice, countryCode])
 
   // Construct category-tailored jump navigation links
   const jumpLinks: JumpLink[] = useMemo(() => {
@@ -139,10 +150,10 @@ export function CategoryArticleRenderer({
           currency={market.currency}
           imageUrl={data.imageUrl}
           imageAlt={data.imageAlt}
-          headlinePrice={data.headlinePrice}
-          priceLabel={data.priceLabel}
+          headlinePrice={heroPrice?.amount || data.headlinePrice}
+          priceLabel={heroPrice?.label || data.priceLabel}
           isEstimated={data.isEstimated}
-          isVerified={data.isVerified}
+          isVerified={heroPrice ? heroPrice.verified : data.isVerified}
           facts={data.facts}
         />
 

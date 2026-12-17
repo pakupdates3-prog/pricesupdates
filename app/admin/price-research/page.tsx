@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useToast } from '@/components/ui/use-toast'
 import { CompetitorSource, HeadingItem } from '@/lib/ai/strategy'
+import { HeadingPlanner } from '@/components/admin/heading-planner'
 
 export default function PriceResearchPage() {
   const router = useRouter()
@@ -95,7 +96,7 @@ export default function PriceResearchPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center space-x-2">
             <Search className="h-7 w-7 text-blue-500" />
-            <span>Global Competitor Price & Content Research</span>
+            <span>Competitor Research (content, headings and market prices)</span>
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Scrape top 10 competitors, extract full body content, inspect deduplicated H1/H2/H3 headings, and verify market prices.
@@ -110,6 +111,10 @@ export default function PriceResearchPage() {
           <span>Open AI Content Studio</span>
         </Button>
       </div>
+
+      <HeadingPlanner />
+
+      <div className="border-t pt-6 text-sm font-semibold text-muted-foreground">Classic competitor crawler (content, prices)</div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Research Input Form */}

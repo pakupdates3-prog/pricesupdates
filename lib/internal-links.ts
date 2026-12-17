@@ -129,6 +129,16 @@ export function applyLink(html: string, anchor: string, url: string): string | n
 
 const BRANDISH = (t: string) => t.trim().split(/\s+/)[0]?.toLowerCase() || ''
 
+/** Brand-listing / roundup posts are not a model page: never suggested as a "related model". */
+const LISTING = /(mobile\s+phone\s+prices|mobiles?\s*[-–:]|phone\s+prices|all\s+models|price\s+list|top\s+\d+|best\s+\w+\s+(phones|mobiles))/i
+
+/** "Vivo Y66i" -> { series: "y", num: 66 }; "Vivo X20 Plus UD" -> { series: "x", num: 20 } */
+function modelKey(title: string): { series: string; num: number } | null {
+  const tok = title.trim().split(/\s+/)[1] || ''
+  const m = tok.match(/^([A-Za-z]+)[- ]?(\d+)/)
+  return m ? { series: m[1].toLowerCase(), num: parseInt(m[2], 10) } : null
+}
+
 export interface Suggestion {
   targetId: string
   targetTitle: string
@@ -145,8 +155,10 @@ export function suggestOutbound(source: { id: string; title: string; content: st
   const out: Suggestion[] = []
   const brand = BRANDISH(source.title)
   const srcWords = new Set(source.title.toLowerCase().split(/\s+/))
+  const mine = modelKey(source.title)
   for (const c of candidates) {
     if (c.id === source.id) continue
+    if (LISTING.test(c.title)) continue
     if (linksTo(source.content, c.slug)) continue
     let found: { anchor: string; context: string } | null = null
     for (const a of anchorsFor(c)) {
@@ -169,15 +181,17 @@ export function suggestOutbound(source: { id: string; title: string; content: st
         reason: 'This article already mentions it in the text, so the link reads naturally.',
         score: 10 + (sameBrand ? 3 : 0) + overlap,
       })
-    } else if (sameBrand && overlap >= 2) {
+    } else if (sameBrand && (overlap >= 2 || (mine && modelKey(c.title)?.series === mine.series))) {
+      const theirs = modelKey(c.title)
+      const near = mine && theirs && mine.series === theirs.series ? Math.max(0, 12 - Math.abs(mine.num - theirs.num)) : 0
       out.push({
         targetId: c.id,
         targetTitle: c.title,
         targetSlug: c.slug,
         type: 'related',
         anchor: anchorsFor(c)[0] || c.title,
-        reason: 'Same brand and a close model. Mention it in a sentence (for example in a comparison) and link that phrase.',
-        score: 3 + overlap,
+        reason: 'Same brand and the same model line, so readers comparing them will want both.',
+        score: 3 + overlap + near,
       })
     }
   }
@@ -185,4 +199,58 @@ export function suggestOutbound(source: { id: string; title: string; content: st
   const mentions = out.filter((s) => s.type === 'mention').slice(0, 8)
   const related = out.filter((s) => s.type === 'related').slice(0, 6)
   return [...mentions, ...related]
+}
+
+const seedOf = (t: string) => Array.from(t).reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
+
+/**
+ * One short, natural sentence that links to related articles. The wording is picked from a few
+ * variants (by the article's own text), so the pages do not all end with the same line.
+ */
+export function relatedParagraph(links: Array<{ title: string; url: string }>, seedText: string): string {
+  const a = links.map((l) => `<a href="${l.url}">${l.title}</a>`)
+  const list = a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]
+  const variants = [
+    `Buyers who are still deciding often compare it with ${list}.`,
+    `If you want to see how it stacks up, have a look at ${list}.`,
+    `For a similar option in the same range, see ${list}.`,
+    `You may also want to read about ${list} before you choose.`,
+    `Related models worth checking: ${list}.`,
+  ]
+  return `<p class="related-models">${variants[seedOf(seedText) % variants.length]}</p>`
+}
+
+/** Puts the related paragraph at the end of the editorial block, else before pros/cons or FAQs, else at the end. */
+export function insertRelatedParagraph(html: string, paragraph: string): string {
+  const ed = html.match(/<section[^>]*id="editorial"[^>]*>[\s\S]*?<\/section>/i)
+  if (ed && ed.index !== undefined) {
+    const end = ed.index + ed[0].length - '</section>'.length
+    return html.slice(0, end) + paragraph + html.slice(end)
+  }
+  for (const marker of ['<section class="section" id="pros-cons"', '<section class="section" id="faqs"']) {
+    const i = html.indexOf(marker)
+    if (i >= 0) return html.slice(0, i) + '<section class="section">' + paragraph + '</section>' + html.slice(i)
+  }
+  return html + paragraph
+}
+
+const RELATED_TEMPLATES = [
+  'Buyers who are still deciding often compare it with {links}.',
+  'If you want to see how it stacks up, have a look at {links}.',
+  'For a similar option in the same range, see {links}.',
+  'You may also want to read about {links} before you choose.',
+  'Related models worth checking: {links}.',
+]
+
+/** The default (editable) wording of the related line. {links} is replaced by the real links. */
+export function relatedTemplate(seedText: string): string {
+  return RELATED_TEMPLATES[seedOf(seedText) % RELATED_TEMPLATES.length]
+}
+
+/** Renders the (possibly edited) template. Text is escaped; only the links are HTML. */
+export function renderRelatedTemplate(template: string, links: Array<{ title: string; url: string }>): string {
+  const safe = template.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const a = links.map((l) => `<a href="${l.url}">${l.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`)
+  const list = a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]
+  return `<p class="related-models">${safe.replace('{links}', list)}</p>`
 }

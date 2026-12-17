@@ -359,7 +359,8 @@ export function buildSpecsFromRaw(
 
   const globalPrices = buildGlobalPricesMatrix(
     prices && prices.length > 0 ? prices : rawPriceCombined,
-    topic
+    topic,
+    cat === 'laptops' ? 'laptop' : 'phone'
   )
 
   const localItem =
@@ -441,41 +442,31 @@ export function buildSpecsFromRaw(
     }
   }
 
-  // Category 5: Laptops
+  // Category 5: Laptops. Only values really read from the sources; an unknown value stays empty
+  // and its row is left out of the page.
   if (cat === 'laptops') {
     return {
       category: 'laptops',
-      processor:
-        rawSpecs['Processor'] ||
-        rawSpecs['CPU'] ||
-        'Intel Core i7 13th Gen / Apple M3 Pro / AMD Ryzen 7',
-      ram: rawSpecs['RAM'] || rawSpecs['Memory'] || '16GB DDR5 / Unified Memory',
-      storage: rawSpecs['Storage'] || rawSpecs['SSD'] || '512GB / 1TB NVMe PCIe Gen 4 SSD',
-      gpu:
-        rawSpecs['GPU'] ||
-        rawSpecs['Graphics'] ||
-        'NVIDIA GeForce RTX 4060 8GB / Apple 14-core GPU',
-      display:
-        rawSpecs['Display'] ||
-        rawSpecs['Screen'] ||
-        '15.6" QHD (2560 x 1440) IPS 165Hz / Liquid Retina XDR',
-      displaySize: rawSpecs['Display Size'] || '15.6 inches',
-      displayRes: rawSpecs['Resolution'] || '2560 x 1440 pixels',
-      displayRefresh: rawSpecs['Refresh Rate'] || '144Hz / 165Hz',
-      battery: rawSpecs['Battery'] || '70Whr Li-ion, up to 12 hours backup',
-      charging: rawSpecs['Power Adapter'] || '100W USB-C PD / 140W MagSafe fast charging',
-      os: rawSpecs['OS'] || rawSpecs['Operating System'] || 'Windows 11 Home / macOS Sonoma',
-      weight: rawSpecs['Weight'] || '1.6 kg (3.5 lbs)',
-      dimensions: rawSpecs['Dimensions'] || '35.5 x 24.0 x 1.7 cm',
-      build: rawSpecs['Build'] || 'CNC Aluminum Unibody chassis',
-      connectivity:
-        rawSpecs['Connectivity'] ||
-        'Wi-Fi 6E (802.11ax), Bluetooth 5.3, Thunderbolt 4 / USB4, HDMI 2.1, 3.5mm Headphone Jack',
-      cameraMain: rawSpecs['Webcam'] || '1080p FHD IR camera with privacy shutter',
-      sound: rawSpecs['Audio'] || 'Stereo speakers with Dolby Atmos support',
-      colors: rawSpecs['Colors'] || 'Space Gray, Silver, Midnight Black',
-      launchAnnounced: rawSpecs['Announced'] || 'Official Release',
-      launchStatus: rawSpecs['Status'] || 'Available in Market',
+      processor: rawSpecs['Processor'] || rawSpecs['CPU'] || '',
+      ram: rawSpecs['RAM'] || rawSpecs['Memory'] || '',
+      storage: rawSpecs['Storage'] || rawSpecs['SSD'] || '',
+      gpu: rawSpecs['GPU'] || rawSpecs['Graphics'] || '',
+      display: rawSpecs['Panel Type'] || rawSpecs['Display'] || '',
+      displaySize: rawSpecs['Display Size'] || '',
+      displayRes: rawSpecs['Resolution'] || '',
+      displayRefresh: rawSpecs['Refresh Rate'] || '',
+      battery: rawSpecs['Battery'] || '',
+      charging: rawSpecs['Adapter'] || rawSpecs['Power Adapter'] || '',
+      os: rawSpecs['OS'] || rawSpecs['Operating System'] || '',
+      weight: rawSpecs['Weight'] || '',
+      dimensions: rawSpecs['Dimensions'] || '',
+      build: rawSpecs['Material'] || rawSpecs['Build'] || '',
+      connectivity: [rawSpecs['WLAN'], rawSpecs['Bluetooth']].filter(Boolean).join(' · '),
+      cameraMain: rawSpecs['Webcam'] || '',
+      sound: rawSpecs['Audio'] || '',
+      colors: rawSpecs['Colors'] || '',
+      launchAnnounced: rawSpecs['Announced'] || '',
+      launchStatus: '',
       priceLocal: localItem.amountFormatted,
       priceUsd: usdItem.amountFormatted,
       globalPrices,

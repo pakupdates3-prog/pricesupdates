@@ -67,3 +67,39 @@ export function hasLegacyFabrication(html: string): boolean {
     /<img[^>]*\ssrc=""/i.test(html)
   )
 }
+
+/**
+ * Adds what an older (already cleaned) article lacks from the freshly built one:
+ * the in-depth editorial block and a real price (only when the old page still says "not announced").
+ */
+export function mergeEditorialAndPrice(oldHtml: string, newHtml: string): { html: string; added: string[] } {
+  const $o = cheerio.load(oldHtml, null, false)
+  const $n = cheerio.load(newHtml, null, false)
+  const added: string[] = []
+
+  const newEd = $n('#editorial').first()
+  if (newEd.length && !$o('#editorial').length) {
+    const html = $n.html(newEd)
+    const anchor = $o('#pros-cons').first().length ? $o('#pros-cons').first() : $o('#faqs').first()
+    if (anchor.length) anchor.before(html)
+    else if ($o('main').length) $o('main').first().append(html)
+    else $o.root().append(html)
+    added.push('Editorial section')
+  }
+
+  const oldPrice = $o('.price-number').first()
+  const newPrice = $n('.price-number').first()
+  if (newPrice.length && /not announced/i.test(oldPrice.text()) && !/not announced/i.test(newPrice.text())) {
+    oldPrice.text(newPrice.text())
+    const ob = $o('.price-panel .badge').first()
+    const nb = $n('.price-panel .badge').first()
+    if (ob.length && nb.length) ob.text(nb.text())
+    const matrix = $n('div:contains("GLOBAL BENCHMARK INTELLIGENCE")').filter((_, e) => $n(e).children('div').length > 1 && $n(e).find('table').length > 0).last()
+    if (matrix.length && !$o('table:contains("USD Equivalent")').length) {
+      const a = $o('#pros-cons').first().length ? $o('#pros-cons').first() : $o('#editorial').first()
+      if (a.length) a.before($n.html(matrix))
+    }
+    added.push('Price')
+  }
+  return { html: $o.html(), added }
+}

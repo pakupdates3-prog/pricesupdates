@@ -35,7 +35,7 @@ export default function DraftRepairPage() {
           body: JSON.stringify({ modelName: it.title, category: 'mobile-phones', status: 'DRAFT', sourceMode: 'BULK' }),
         })
         const j = await res.json()
-        if (res.ok && j.merged) { blocked = 0; log(`✓ ${it.title}: ${j.message}`) }
+        if (res.ok && j.merged) { blocked = 0; log(`✓ ${it.title}: ${j.message}${j.merged.research?.length ? ' (' + j.merged.research[0] + ')' : ''}`) }
         else { log(`✗ ${it.title}: ${j.error || j.message || res.status}`); if (res.status === 422 || res.status === 500) blocked++ }
       } catch (e: any) { log(`✗ ${it.title}: ${e.message}`); blocked++ }
       setDone((d) => d + 1)
