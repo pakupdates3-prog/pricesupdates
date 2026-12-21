@@ -14,3 +14,13 @@ export function recordUpdate(key: string, rec: UpdRec) {
 export const signatureOf = (sourceIds: string[], manualLabels: string[]) =>
   [...sourceIds.map((s) => 's:' + s), ...manualLabels.map((l) => 'm:' + l)].sort().join(',')
 export const sigParts = (sig: string) => (sig ? sig.split(',') : [])
+
+/** Phones that were tried and had too few real specs. Remembered so the auto-import never wastes time on them again
+ *  (until another website starts listing the phone, which changes the signature). */
+const SKIP_FILE = 'auto-skipped.json'
+export const loadSkipped = () => readJson<Record<string, string>>(SKIP_FILE, {})
+export function recordSkipped(key: string, sig: string) {
+  const all = loadSkipped()
+  all[key] = sig
+  writeJson(SKIP_FILE, all)
+}

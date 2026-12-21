@@ -9,7 +9,8 @@ import { addManualPage, removeManualPage, manualPagesFor, savedPhones, savePhone
 import { sourceById, type SourceId } from '@/lib/multisource/sources'
 import { listBrands, scanBrand, sourceStatus, buildGroups, gatherPhone, modelKey, slugKey } from '@/lib/multisource/catalog'
 import { SourceBlocked, clearHostBlock } from '@/lib/multisource/http'
-import { loadUpdates, recordUpdate, signatureOf, sigParts } from '@/lib/multisource/updates'
+import { checkIsDuplicate } from '@/lib/content/duplicate-detector'
+import { loadUpdates, recordUpdate, signatureOf, sigParts, loadSkipped, recordSkipped } from '@/lib/multisource/updates'
 import { countRealSpecs } from '@/lib/specs/gsmarena'
 
 export const maxDuration = 300
@@ -229,6 +230,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, items })
     }
 
+    // brands (first word of the model name) with how many phones are still not on the site
+    if (body.action === 'brandlist') {
+      const enabled = validIds(body.sources)
+      const minSources = Math.max(1, Number(body.minSources) || 1)
+      const on = await onSiteMap()
+      const sk = loadSkipped()
+      const counts = new Map<string, number>()
+      let total = 0
+      for (const gr of buildGroups(enabled)) {
+        const srcs = Object.keys(gr.urls)
+        if (srcs.length < minSources || on.get(gr.key) === 'yes') continue
+        if (sk[gr.key] === signatureOf(srcs, manualPagesFor(gr.key).map((p) => p.label))) continue
+        const b = gr.name.trim().split(/\s+/)[0].toLowerCase()
+        if (!b) continue
+        counts.set(b, (counts.get(b) || 0) + 1); total++
+      }
+      const brands = [...counts.entries()].map(([brand, count]) => ({ brand, count })).sort((a, b) => b.count - a.count || a.brand.localeCompare(b.brand))
+      return NextResponse.json({ total, brands })
+    }
+
     if (body.action === 'groups') {
       const enabled = validIds(body.sources)
       const q = String(body.q || '').toLowerCase().trim()
@@ -237,14 +258,25 @@ export async function POST(req: Request) {
       const page = Math.max(1, Number(body.page) || 1)
       const size = 50
       const on = await onSiteMap(!!body.refresh)
+      const brandOf = (n: string) => n.trim().split(/\s+/)[0].toLowerCase()
+      const wantBrand = String(body.brand || '').toLowerCase().trim()
       let rows = buildGroups(enabled)
         .map((gr) => ({ key: gr.key, name: gr.name, sources: Object.keys(gr.urls) as SourceId[], onSite: on.get(gr.key) || 'no' }))
-        .filter((r) => r.sources.length >= minSources && (!q || r.name.toLowerCase().includes(q)))
+        .filter((r) => r.sources.length >= minSources && (!q || r.name.toLowerCase().includes(q)) && (!wantBrand || brandOf(r.name) === wantBrand))
       // phones that several websites have come first (they give the most complete specs)
       rows.sort((a, b) => b.sources.length - a.sources.length || a.name.localeCompare(b.name))
       const totalAll = rows.length
       if (filter === 'new') rows = rows.filter((r) => r.onSite !== 'yes')
+      // phones already tried with too few real specs are not offered again (unless a new site lists them)
+      let hiddenSkipped = 0
+      if (filter === 'new' && body.hideSkipped) {
+        const sk = loadSkipped()
+        const before = rows.length
+        rows = rows.filter((r) => sk[r.key] !== signatureOf(r.sources, manualPagesFor(r.key).map((p) => p.label)))
+        hiddenSkipped = before - rows.length
+      }
       return NextResponse.json({
+        hiddenSkipped,
         total: rows.length,
         totalAll,
         alreadyOnSite: totalAll - rows.length,
@@ -258,10 +290,20 @@ export async function POST(req: Request) {
       const enabled = validIds(body.sources)
       const grp = buildGroups(enabled).find((x) => x.key === body.key)
       if (!grp) return NextResponse.json({ error: 'Phone not found in the lists' }, { status: 404 })
+      // Auto-import only: a phone that is already on the site (even under a slightly different title) is detected
+      // BEFORE any website page is read, so the limited page quota is never spent on it.
+      if (body.skipIfOnSite && !body.dryRun) {
+        const early = await checkIsDuplicate(grp.name)
+        if (early.isDuplicate && early.existingPost && (await onSiteMap()).get(grp.key) !== 'legacy') {
+          recordSkipped(grp.key, signatureOf(Object.keys(grp.urls), manualPagesFor(grp.key).map((p) => p.label)))
+          return NextResponse.json({ name: grp.name, used: [], errors: [], ok: true, saved: { isDuplicate: true, existingPost: early.existingPost } })
+        }
+      }
       const got = await gatherPhone(grp, enabled)
       const blocked = got.errors.filter((e) => e.blocked).length
       const base = { name: grp.name, used: got.used, errors: got.errors, fields: got.merged.fields, conflicts: got.merged.conflicts }
       if (countRealSpecs(got.merged.specs) < 3) {
+        if (!(blocked && !got.used.length)) recordSkipped(grp.key, signatureOf(Object.keys(grp.urls), manualPagesFor(grp.key).map((p) => p.label)))
         return NextResponse.json(
           { ...base, ok: false, error: blocked && !got.used.length ? 'All sources for this phone are paused or blocked right now. Nothing was saved.' : 'Fewer than 3 real specifications were found. Nothing was saved.' },
           { status: 422 }
