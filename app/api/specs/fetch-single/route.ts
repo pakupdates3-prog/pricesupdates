@@ -53,10 +53,19 @@ const BRAND_ALIASES: Record<string, string> = {
 }
 
 /** First word of a product title is almost always the brand; a few model-lines are mapped to their brand. */
-function detectBrandName(title: string): string {
+// Phones: only a real brand may become a "Mobile Phones > Brand" sub-category. A model name such as "Y600" or "S60"
+// is never a brand (it used to create junk sub-categories); the post then simply stays in Mobile Phones.
+const PHONE_BRANDS = new Set(['apple', 'samsung', 'xiaomi', 'oppo', 'vivo', 'realme', 'infinix', 'tecno', 'itel', 'huawei', 'honor', 'oneplus', 'google', 'motorola', 'nokia', 'sony', 'nothing', 'lenovo', 'zte', 'qmobile', 'sparx', 'dcode', 'htc', 'lg', 'meizu', 'microsoft', 'alcatel', 'blackberry', 'haier', 'gfive', 'gright', 'calme', 'voice', 'telenor', 'mobilink', 'asus', 'tcl', 'hmd', 'nubia', 'sharp', 'panasonic', 'iqoo', 'cat', 'umidigi', 'blackview', 'doogee', 'ulefone', 'oukitel', 'cubot', 'tecno', 'wiko', 'bq', 'archos', 'energizer', 'fairphone', 'xor', 'inovo', 'rivo', 'g-five', 'sico', 'ptcl', 'zong', 'jazz'])
+function detectBrandName(title: string, phones = false): string {
   const first = (title || '').trim().split(/\s+/)[0]?.replace(/[^A-Za-z0-9+]/g, '') || ''
   if (first.length < 2) return ''
   const mapped = BRAND_ALIASES[first.toLowerCase()]
+  if (phones) {
+    // model-only titles of Vivo phones ("Y600", "X300 FE", "S60", "X Fold6") belong to Vivo
+    if (/^(y|x|s|t|v)\s?\d|^x\s?(fold|flip)/i.test((title || '').trim())) return 'Vivo'
+    const b = mapped || first
+    return PHONE_BRANDS.has(b.toLowerCase()) ? b.charAt(0).toUpperCase() + b.slice(1) : ''
+  }
   if (mapped) return mapped
   return first.charAt(0).toUpperCase() + first.slice(1)
 }
@@ -670,7 +679,7 @@ ${nlpClusterHtml}
 
       // Brand sub-category for products (Mobile Phones > Apple), so every draft is filed properly
       if (!['restaurants', 'hotels', 'celebrities', 'names'].includes(category)) {
-        const brandName = detectBrandName(scrapedTitle)
+        const brandName = detectBrandName(scrapedTitle, catMeta.slug === 'mobile-phones')
         if (brandName) {
           const brandSlug = `${catMeta.slug}-${createSlug(brandName)}`
           const brandCat = await prisma.category.upsert({
