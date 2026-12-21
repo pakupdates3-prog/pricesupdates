@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { BrandGrid } from '@/components/frontend/brand-grid'
 import Image from 'next/image'
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
@@ -320,39 +321,17 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 </div>
               </div>
 
-              {/* ALL MOBILE BRANDS HORIZONTAL BADGES / PILLS */}
-              <div className="border-t pt-5 space-y-2">
+              {/* POPULAR BRANDS: tile grid (filters the devices below) */}
+              <div className="border-t pt-5 space-y-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
                   {market.labels.browseBrands}
                 </span>
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    href={`/categories/${slug}`}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition ${
-                      !activeBrand
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background hover:bg-muted text-muted-foreground hover:text-foreground border-border'
-                    }`}
-                  >
-                    {market.labels.allBrands}
-                  </Link>
-                  {MOBILE_BRANDS.map((b) => {
-                    const isSelected = activeBrand === b.slug
-                    return (
-                      <Link
-                        key={b.slug}
-                        href={`/categories/${slug}?brand=${b.slug}`}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition ${
-                          isSelected
-                            ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                            : 'bg-background hover:bg-muted text-foreground border-border'
-                        }`}
-                      >
-                        {b.name}
-                      </Link>
-                    )
-                  })}
-                </div>
+                <BrandGrid
+                  tiles={[
+                    { name: market.labels.allBrands, href: `/categories/${slug}`, active: !activeBrand },
+                    ...MOBILE_BRANDS.map((b) => ({ name: b.name, href: `/categories/${slug}?brand=${b.slug}`, active: activeBrand === b.slug })),
+                  ]}
+                />
               </div>
             </div>
           ) : isGenerator ? (
@@ -386,7 +365,24 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           )}
 
           {/* ================= SUB-CATEGORIES SECTION (FOR PARENT CATEGORIES) ================= */}
-          {category?.children && category.children.length > 0 && (
+          {isMobile && category?.children && category.children.length > 0 && (() => {
+            const popular = new Set([...MOBILE_BRANDS.map((b) => b.slug), 'google'])
+            const more = category.children
+              .filter((c) => !popular.has(c.slug.replace(/^mobile-phones-/, '')))
+              .sort((x, y) => x.name.localeCompare(y.name))
+            if (!more.length) return null
+            return (
+              <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex items-center gap-2 border-b border-border/60 pb-3">
+                  <FolderTree className="h-4 w-4 text-primary" />
+                  <h2 className="text-sm sm:text-base font-bold text-foreground">More Phone Brands (A-Z)</h2>
+                </div>
+                <BrandGrid size="sm" tiles={more.map((c) => ({ name: c.name, href: `/categories/${c.slug}` }))} />
+              </div>
+            )
+          })()}
+
+          {!isMobile && category?.children && category.children.length > 0 && (
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
