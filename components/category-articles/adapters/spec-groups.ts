@@ -5,6 +5,8 @@
  */
 type Row = { label: string; value: string }
 type Group = { title: string; rows: Row[] }
+type AnyRow = { label: string }
+type AnyGroup<R extends AnyRow> = { title: string; rows: R[] }
 
 const CANON: Record<string, string> = {
   network: 'Network',
@@ -42,8 +44,17 @@ function tidyLabel(raw: string): string {
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 export function splitSpecGroups(groups: Group[]): Group[] {
-  const out = new Map<string, Group>()
-  const add = (title: string, row: Row) => {
+  return splitGroupsBy<Row>(groups, (r) => r.value, (r, label) => ({ ...r, label }))
+}
+
+/** Same split for any row shape (e.g. a two-phone comparison row). valueOf is only used to drop duplicates. */
+export function splitGroupsBy<R extends AnyRow>(
+  groups: AnyGroup<R>[],
+  valueOf: (r: R) => string,
+  relabel: (r: R, label: string) => R
+): AnyGroup<R>[] {
+  const out = new Map<string, AnyGroup<R>>()
+  const add = (title: string, row: R) => {
     const k = key(title)
     let g = out.get(k)
     if (!g) { g = { title, rows: [] }; out.set(k, g) }
@@ -51,9 +62,8 @@ export function splitSpecGroups(groups: Group[]): Group[] {
     const same = g.rows.find((r) => key(r.label) === lk)
     if (same) {
       // same label already there: keep the first value (add the other only if it says something different)
-      const a = key(same.value), b = key(row.value)
+      const a = key(valueOf(same)), b = key(valueOf(row))
       if (a === b || a.includes(b)) return
-      if (b.includes(a)) { same.value = row.value; return }
       return
     }
     g.rows.push(row)
@@ -73,7 +83,7 @@ export function splitSpecGroups(groups: Group[]): Group[] {
       // reuse an existing section with a matching name (e.g. "Connectivity", "Battery & charging")
       const existing = Array.from(out.values()).find((x) => key(x.title) === key(canon))
         || Array.from(out.values()).find((x) => key(x.title).startsWith(key(m[1])))
-      add(existing ? existing.title : canon, { label: tidyLabel(m[2]), value: r.value })
+      add(existing ? existing.title : canon, relabel(r, tidyLabel(m[2])))
     }
   }
 

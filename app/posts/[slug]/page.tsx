@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { jsonLd } from '@/lib/json-ld'
+import { themeComparison } from '@/lib/compare/theme'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
@@ -300,7 +301,7 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">{post.title}</h1>
             {post.excerpt && <p className="text-muted-foreground">{post.excerpt}</p>}
-            <article className="prose max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: post.content }} />
+            <article className="prose max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: themeComparison(post.content) }} />
             <CommentsSection postId={post.id} postSlug={post.slug} postTitle={post.title} />
             <div className="mt-12 pt-6 border-t flex items-center justify-between">
               <Link href="/compare" className="text-xs text-muted-foreground hover:text-foreground font-medium">← Compare other phones</Link>

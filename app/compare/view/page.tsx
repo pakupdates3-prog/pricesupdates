@@ -6,6 +6,7 @@ import { FrontendFooter } from '@/components/frontend/footer'
 import { kindByKey, KINDS, pairSlug } from '@/lib/compare/kinds'
 import { buildComparison, Device } from '@/lib/compare/build'
 import { parseSpecGroups } from '@/lib/compare/specs'
+import { themeComparison } from '@/lib/compare/theme'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,7 +43,7 @@ export default async function CompareViewPage({ searchParams }: { searchParams: 
           {built ? (
             <>
               <h1 className="mb-4 text-2xl font-bold sm:text-3xl">{a!.title} vs {b!.title}</h1>
-              <div dangerouslySetInnerHTML={{ __html: built.html }} />
+              <div dangerouslySetInnerHTML={{ __html: themeComparison(built.html) }} />
             </>
           ) : (
             <p className="py-20 text-center text-muted-foreground">These two models cannot be compared yet because their specifications are not complete.</p>
