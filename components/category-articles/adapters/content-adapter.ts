@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio'
 import { ProductCategory, detectProductCategory } from '@/lib/ai/specs-builder'
 import { MarketConfig } from '@/lib/localization/country-context'
 import { ParsedCategoryData } from '../types'
+import { compactFacts, glanceFacts } from './compact-facts'
 
 /**
  * Extracts and adapts structured category data from post content,
@@ -11,7 +12,7 @@ export function adaptPostToCategoryData(
   post: {
     title: string
     content: string
-    featuredImage?: { url: string; altText?: string | null } | null
+    featuredImage?: { url: string; altText?: string | null; width?: number | null; height?: number | null } | null
     categories: Array<{ category: { name: string; slug: string } }>
   },
   category: ProductCategory,
@@ -353,7 +354,8 @@ export function adaptPostToCategoryData(
     imageAlt: post.featuredImage?.altText || finalTitle,
     headlinePrice: headlinePrice || undefined,
     priceLabel,
-    facts,
+    facts: glanceFacts(compactFacts(facts), specGroups, category),
+    imageWide: !!(post.featuredImage?.width && post.featuredImage?.height && post.featuredImage.width / post.featuredImage.height > 1.5),
     shortInfo: shortInfo || undefined,
     priceBreakdown,
     ptaBreakdown,

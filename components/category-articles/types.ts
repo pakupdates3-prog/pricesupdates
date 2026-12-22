@@ -41,6 +41,7 @@ export interface ParsedCategoryData {
   currency: string
   imageUrl?: string
   imageAlt?: string
+  imageWide?: boolean
 
   // Hero Fields
   headlinePrice?: string

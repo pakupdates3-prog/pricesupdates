@@ -150,6 +150,7 @@ export function CategoryArticleRenderer({
           currency={market.currency}
           imageUrl={data.imageUrl}
           imageAlt={data.imageAlt}
+          imageWide={data.imageWide}
           headlinePrice={heroPrice?.amount || data.headlinePrice}
           priceLabel={heroPrice?.label || data.priceLabel}
           isEstimated={data.isEstimated}

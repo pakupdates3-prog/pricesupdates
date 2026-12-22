@@ -111,20 +111,55 @@ export function CategoryScopedStyles() {
         background: rgba(30, 41, 59, 0.7);
       }
 
+      .cat-article .fact-card {
+        text-align: center;
+        padding: 14px 10px 12px;
+      }
+      .cat-article .fact-card .fact-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: #eff6ff;
+        color: #2563eb;
+        margin-bottom: 8px;
+      }
+      .dark .cat-article .fact-card .fact-icon {
+        background: rgba(37, 99, 235, 0.18);
+        color: #93c5fd;
+      }
+      .cat-article .fact-card span {
+        display: block;
+        font-size: 11.5px;
+        color: #2563eb;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-weight: 700;
+        margin-bottom: 3px;
+      }
+      .dark .cat-article .fact-card span {
+        color: #93c5fd;
+      }
       .cat-article .fact-card b {
         display: block;
-        font-size: 14px;
-        line-height: 1.35;
+        font-size: 15px;
+        line-height: 1.3;
         overflow-wrap: anywhere;
         color: var(--navy);
+        font-weight: 800;
       }
 
-      .cat-article .fact-card span {
-        font-size: 11px;
-        color: var(--muted);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        font-weight: 600;
+      .cat-article .contained-art.wide {
+        align-self: start;
+        grid-template-rows: auto;
+        aspect-ratio: 1 / 1;
+      }
+      .cat-article .contained-art.wide img {
+        object-fit: cover;
+        object-position: 69% 50%;
+        padding: 0;
       }
 
       .cat-article .jump-bar {

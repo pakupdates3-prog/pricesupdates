@@ -1,5 +1,21 @@
 import React from 'react'
+import { Calendar, Smartphone, Cpu, MemoryStick, HardDrive, BatteryFull, Camera, Zap } from 'lucide-react'
 import { ProductCategory } from '@/lib/ai/specs-builder'
+
+function factIcon(label: string) {
+  const l = label.toLowerCase()
+  const cls = 'h-5 w-5'
+  let icon: React.ReactNode = null
+  if (l.includes('launch')) icon = <Calendar className={cls} />
+  else if (l.includes('display') || l.includes('screen')) icon = <Smartphone className={cls} />
+  else if (l.includes('process') || l.includes('chip')) icon = <Cpu className={cls} />
+  else if (l === 'ram') icon = <MemoryStick className={cls} />
+  else if (l.includes('storage')) icon = <HardDrive className={cls} />
+  else if (l.includes('battery')) icon = <BatteryFull className={cls} />
+  else if (l.includes('camera')) icon = <Camera className={cls} />
+  else if (l.includes('charg')) icon = <Zap className={cls} />
+  return icon ? <i className="fact-icon">{icon}</i> : null
+}
 
 interface CategoryHeroProps {
   title: string
@@ -8,6 +24,7 @@ interface CategoryHeroProps {
   currency: string
   imageUrl?: string | null
   imageAlt?: string
+  imageWide?: boolean
   headlinePrice?: string
   priceLabel?: string
   isEstimated?: boolean
@@ -23,6 +40,7 @@ export function CategoryHero({
   currency,
   imageUrl,
   imageAlt,
+  imageWide = false,
   headlinePrice,
   priceLabel = 'Official Price in ' + country,
   isEstimated = false,
@@ -59,8 +77,9 @@ export function CategoryHero({
               <div className="facts-grid">
                 {facts.map((f, idx) => (
                   <div key={idx} className="fact-card">
-                    <b>{f.value}</b>
+                    {factIcon(f.label)}
                     <span>{f.label}</span>
+                    <b>{f.value}</b>
                   </div>
                 ))}
               </div>
@@ -120,7 +139,7 @@ export function CategoryHero({
       <section className="cat-article">
         <div className="hero-grid">
           {/* Contained Image Figure */}
-          <figure className="contained-art">
+          <figure className={`contained-art${imageWide ? ' wide' : ''}`}>
             <img
               src={finalImg}
               alt={imageAlt || title}
@@ -169,8 +188,9 @@ export function CategoryHero({
               <div className="facts-grid">
                 {facts.map((f, idx) => (
                   <div key={idx} className="fact-card">
-                    <b>{f.value}</b>
+                    {factIcon(f.label)}
                     <span>{f.label}</span>
+                    <b>{f.value}</b>
                   </div>
                 ))}
               </div>
@@ -256,8 +276,9 @@ export function CategoryHero({
             <div className="facts-grid max-w-2xl">
               {facts.map((f, idx) => (
                 <div key={idx} className="fact-card">
-                  <b>{f.value}</b>
+                  {factIcon(f.label)}
                   <span>{f.label}</span>
+                  <b>{f.value}</b>
                 </div>
               ))}
             </div>
