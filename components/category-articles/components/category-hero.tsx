@@ -185,7 +185,7 @@ export function CategoryHero({
             )}
 
             {facts.length > 0 && (
-              <div className="facts-grid">
+              <div className="facts-grid device-facts">
                 {facts.map((f, idx) => (
                   <div key={idx} className="fact-card">
                     {factIcon(f.label)}

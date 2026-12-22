@@ -111,11 +111,31 @@ export function CategoryScopedStyles() {
         background: rgba(30, 41, 59, 0.7);
       }
 
-      .cat-article .fact-card {
+      /* other categories keep the original look: value first, small label below */
+      .cat-article .facts-grid:not(.device-facts) .fact-card {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      .cat-article .facts-grid:not(.device-facts) .fact-card b {
+        display: block;
+        font-size: 14px;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+        color: var(--navy);
+      }
+      .cat-article .facts-grid:not(.device-facts) .fact-card span {
+        font-size: 11px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 600;
+      }
+
+      .cat-article .facts-grid.device-facts .fact-card {
         text-align: center;
         padding: 14px 10px 12px;
       }
-      .cat-article .fact-card .fact-icon {
+      .cat-article .facts-grid.device-facts .fact-card .fact-icon {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -126,11 +146,11 @@ export function CategoryScopedStyles() {
         color: #2563eb;
         margin-bottom: 8px;
       }
-      .dark .cat-article .fact-card .fact-icon {
+      .dark .cat-article .facts-grid.device-facts .fact-card .fact-icon {
         background: rgba(37, 99, 235, 0.18);
         color: #93c5fd;
       }
-      .cat-article .fact-card span {
+      .cat-article .facts-grid.device-facts .fact-card span {
         display: block;
         font-size: 11.5px;
         color: #2563eb;
@@ -139,10 +159,10 @@ export function CategoryScopedStyles() {
         font-weight: 700;
         margin-bottom: 3px;
       }
-      .dark .cat-article .fact-card span {
+      .dark .cat-article .facts-grid.device-facts .fact-card span {
         color: #93c5fd;
       }
-      .cat-article .fact-card b {
+      .cat-article .facts-grid.device-facts .fact-card b {
         display: block;
         font-size: 15px;
         line-height: 1.3;
