@@ -218,7 +218,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
         <section className="py-12">
           <div className="container mx-auto max-w-7xl px-4 sm:px-6">
             <div className="mb-6">
-              <h2 className="text-2xl font-bold tracking-tight">Latest Price Guides for {market.name}</h2>
+              <h2 className="text-2xl font-bold tracking-tight">Latest Mobile Phones</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Fresh specifications and prices from every category.
               </p>

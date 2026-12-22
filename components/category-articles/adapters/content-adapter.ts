@@ -3,6 +3,7 @@ import { ProductCategory, detectProductCategory } from '@/lib/ai/specs-builder'
 import { MarketConfig } from '@/lib/localization/country-context'
 import { ParsedCategoryData } from '../types'
 import { compactFacts, glanceFacts } from './compact-facts'
+import { splitSpecGroups } from './spec-groups'
 
 /**
  * Extracts and adapts structured category data from post content,
@@ -93,6 +94,13 @@ export function adaptPostToCategoryData(
     if (generalRows.length > 0) {
       specGroups.push({ title: 'Product Specifications', rows: generalRows })
     }
+  }
+
+  // split the importer's catch-all "More specifications" table into proper sections
+  if (category === 'mobile-phones' || category === 'laptops') {
+    const split = splitSpecGroups(specGroups)
+    specGroups.length = 0
+    split.forEach((g) => specGroups.push(g))
   }
 
   // 6. Extract Pros & Cons

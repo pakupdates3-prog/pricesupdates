@@ -322,7 +322,13 @@ export function CategoryArticleRenderer({
                   key={gIdx}
                   className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs"
                 >
-                  <div className="bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 font-bold text-sm text-slate-800 dark:text-slate-200">
+                  <div
+                    className={
+                      category === 'mobile-phones' || category === 'laptops'
+                        ? 'bg-gradient-to-r from-blue-700 to-blue-900 px-4 py-3 font-bold text-xs sm:text-sm uppercase tracking-wide text-white'
+                        : 'bg-slate-50 dark:bg-slate-800/60 px-4 py-3 border-b border-slate-200 dark:border-slate-800 font-bold text-sm text-slate-800 dark:text-slate-200'
+                    }
+                  >
                     {group.title}
                   </div>
                   <table className="w-full text-xs sm:text-sm divide-y divide-slate-100 dark:divide-slate-800">
@@ -330,7 +336,11 @@ export function CategoryArticleRenderer({
                       {group.rows.map((row, rIdx) => (
                         <tr
                           key={rIdx}
-                          className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
+                          className={
+                            category === 'mobile-phones' || category === 'laptops'
+                              ? 'odd:bg-white even:bg-slate-50 dark:odd:bg-slate-900 dark:even:bg-slate-800/40'
+                              : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors'
+                          }
                         >
                           <th className="w-2/5 sm:w-1/3 py-2.5 px-4 text-left font-medium text-slate-500 dark:text-slate-400 align-top">
                             {row.label}
