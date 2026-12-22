@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
-import { Sparkles, Lock, Mail, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
+import { ShieldCheck, Lock, Mail, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -52,12 +52,12 @@ export default function AdminLoginPage() {
       <Card className="w-full max-w-md border-slate-800 bg-slate-900/90 text-slate-100 shadow-2xl relative z-10 backdrop-blur-sm">
         <CardHeader className="space-y-3 text-center pb-6">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 shadow-lg shadow-blue-500/25">
-            <Sparkles className="h-7 w-7 text-white" />
+            <ShieldCheck className="h-7 w-7 text-white" />
           </div>
           <div>
             <CardTitle className="text-2xl font-bold tracking-tight text-white">Pricesupdates Admin</CardTitle>
             <CardDescription className="text-slate-400 text-xs mt-1">
-              Global Price Intelligence & Publishing CMS
+              Prices Updates & Publishing CMS
             </CardDescription>
           </div>
         </CardHeader>

@@ -32,11 +32,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const appName = 'Pricesupdates'
   return {
     title: {
-      default: seo['seo_site_title'] || `${appName} — Global Price Intelligence`,
+      default: seo['seo_site_title'] || `${appName} — Prices Updates`,
       // Pages already end their own titles with "| Pricesupdates"; no second suffix here.
       template: '%s',
     },
-    description: seo['seo_default_description'] || 'Global product price intelligence and publishing platform',
+    description: seo['seo_default_description'] || 'Prices Updates — product price tracking and publishing platform',
     verification: { other: verificationOther },
     metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'),
     icons: {

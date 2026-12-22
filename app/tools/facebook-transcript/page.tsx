@@ -4,7 +4,7 @@ import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
 import { TranscriptToolClient } from '@/components/tools/transcript-tool-client'
 import {
-  Sparkles,
+  Tag,
   HelpCircle,
   Cpu,
   Layers,
@@ -141,7 +141,7 @@ export default function FacebookTranscriptPage() {
           <div className="container mx-auto max-w-5xl px-4 space-y-6">
             <div className="text-center space-y-3">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold uppercase tracking-wider">
-                <Sparkles className="h-3.5 w-3.5" />
+                <Tag className="h-3.5 w-3.5" />
                 <span>Dedicated Facebook Transcription Tool</span>
               </div>
 

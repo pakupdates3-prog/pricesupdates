@@ -3,7 +3,7 @@ import { getHomeData, type HomePost } from '@/lib/home-data'
 import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
 import { AdBanner } from '@/components/frontend/ad-banner'
-import { Search, Sparkles, TrendingUp, ShieldCheck, ArrowRight, Clock } from 'lucide-react'
+import { Search, Tag, TrendingUp, ShieldCheck, ArrowRight, Clock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { cookies, headers } from 'next/headers'
@@ -117,7 +117,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
           <div className="container mx-auto max-w-5xl px-4 sm:px-6 text-center space-y-6">
             <div className="inline-flex items-center space-x-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
               <span className="text-sm">{market.flag}</span>
-              <Sparkles className="h-3.5 w-3.5" />
+              <Tag className="h-3.5 w-3.5" />
               <span>
                 {isEs
                   ? `Inteligencia de Precios en Tiempo Real — ${market.name} (${market.currency})`
@@ -171,7 +171,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
               <div>
                 <h2 className="text-2xl font-bold tracking-tight">Browse Categories</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Explore price intelligence by product category in {market.name}
+                  Explore price updates by product category in {market.name}
                 </p>
               </div>
               <Link

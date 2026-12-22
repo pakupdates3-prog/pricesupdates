@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   })
   if (!page) {
     if (params.slug === 'about-us') {
-      return { title: 'About Us | Pricesupdates', description: 'About Pricesupdates Global Price Intelligence' }
+      return { title: 'About Us | Pricesupdates', description: 'About Pricesupdates' }
     }
     if (params.slug === 'disclaimer') {
       return { title: 'Price Disclaimer | Pricesupdates', description: 'Price disclaimer and legal notice for market prices' }
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: `${page.title} | Pricesupdates`,
-    description: `Official ${page.title} page for Pricesupdates Price Intelligence CMS.`,
+    description: `Official ${page.title} page for Pricesupdates.`,
   }
 }
 
@@ -69,7 +69,7 @@ export default async function DynamicStaticPage({ params }: PageProps) {
             <div className="container mx-auto max-w-3xl px-4 space-y-6">
               <h1 className="text-4xl font-extrabold tracking-tight">About Pricesupdates</h1>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Pricesupdates is a specialized global price intelligence and publishing platform designed to
+                Pricesupdates is a specialized price tracking and publishing platform designed to
                 track real-time retail and distributor prices for consumer tech, solar systems, home
                 appliances, and computing hardware.
               </p>

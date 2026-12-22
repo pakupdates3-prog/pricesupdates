@@ -177,7 +177,7 @@ async function main() {
   // 7. Settings
   log('Seeding settings…')
   const settings = [
-    { key: 'site_name',              value: 'Price Intelligence',                  group: 'general'   },
+    { key: 'site_name',              value: 'Prices Updates',                  group: 'general'   },
     { key: 'site_tagline',           value: 'Global Product Prices & Reviews',     group: 'general'   },
     { key: 'price_note_text',        value: 'Price Note: Prices may go up or down over time due to market conditions, availability, seller pricing, taxes, and other factors. We make every effort to keep the information updated, but prices may vary from the actual market price. For the most accurate current price, we recommend checking with nearby or authorized sellers before making a purchase.', group: 'pricing' },
     { key: 'price_note_enabled',     value: 'true',  group: 'pricing'   },
@@ -248,7 +248,7 @@ async function main() {
   // 11. Default pages
   log('Seeding default pages…')
   const pages = [
-    { title: 'About Us',       slug: 'about-us',       content: '<h1>About Us</h1><p>Welcome to Price Intelligence — your trusted source for global product prices.</p>' },
+    { title: 'About Us',       slug: 'about-us',       content: '<h1>About Us</h1><p>Welcome to Prices Updates — your trusted source for global product prices.</p>' },
     { title: 'Privacy Policy', slug: 'privacy-policy', content: '<h1>Privacy Policy</h1><p>This Privacy Policy describes how we collect and protect your information.</p>' },
     { title: 'Contact',        slug: 'contact',        content: '<h1>Contact Us</h1><p>Get in touch with our team.</p>' },
     { title: 'Disclaimer',     slug: 'disclaimer',     content: '<h1>Disclaimer</h1><p>The prices listed on this site are for informational purposes only.</p>' },

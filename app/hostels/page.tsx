@@ -14,7 +14,6 @@ import {
   ChevronRight,
   Search,
   Globe2,
-  Sparkles,
   Star,
   Wifi,
   Users,

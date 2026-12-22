@@ -26,7 +26,7 @@ import { useToast } from '@/components/ui/use-toast'
 export default function AdminSettingsPage() {
   const { toast } = useToast()
 
-  const [siteName, setSiteName] = React.useState('Price Intelligence')
+  const [siteName, setSiteName] = React.useState('Prices Updates')
   const [siteTagline, setSiteTagline] = React.useState('Global Product Prices & Reviews')
   const [priceNoteText, setPriceNoteText] = React.useState(
     'Price Note: Prices may go up or down over time due to market conditions, availability, seller pricing, taxes, and other factors. We make every effort to keep the information updated, but prices may vary from the actual market price. For the most accurate current price, we recommend checking with nearby or authorized sellers before making a purchase.'
@@ -464,7 +464,7 @@ export default function AdminSettingsPage() {
               <div>
                 <CardTitle className="text-base font-semibold">Mandatory Price Disclaimer</CardTitle>
                 <CardDescription className="text-xs">
-                  Required legal notice appended to all price intelligence guides.
+                  Required legal notice appended to all price updates guides.
                 </CardDescription>
               </div>
               <div className="flex items-center space-x-2">

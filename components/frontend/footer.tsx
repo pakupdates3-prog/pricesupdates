@@ -78,7 +78,7 @@ export function FrontendFooter() {
               )}
             </Link>
             <p className="text-xs leading-relaxed">
-              Global price intelligence, factual product reviews, and real-time market rate tracking
+              Daily price updates, factual product reviews, and real-time market rate tracking
               across 30+ countries.
             </p>
           </div>
@@ -173,7 +173,7 @@ export function FrontendFooter() {
           <div className="space-y-2">
             <h4 className="font-semibold text-foreground text-xs uppercase tracking-wider">Price Drop Alerts</h4>
             <p className="text-xs">
-              Subscribe for weekly price intelligence updates and verified deals in your country.
+              Subscribe for weekly price updates and verified deals in your country.
             </p>
             {subscribed ? (
               <div className="flex items-center space-x-2 text-emerald-600 dark:text-emerald-400 font-medium py-2">

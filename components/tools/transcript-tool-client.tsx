@@ -4,7 +4,6 @@ import * as React from 'react'
 import {
   Youtube,
   Facebook,
-  Sparkles,
   Download,
   Copy,
   CheckCircle2,
@@ -284,7 +283,7 @@ export function TranscriptToolClient({ platform }: TranscriptToolProps) {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-4 w-4 mr-2" />
+                    <FileText className="h-4 w-4 mr-2" />
                     Get Transcript
                   </>
                 )}
@@ -308,7 +307,7 @@ export function TranscriptToolClient({ platform }: TranscriptToolProps) {
               <FileText className="h-3 w-3 text-emerald-500" /> SRT, VTT, TXT
             </Badge>
             <Badge variant="outline" className="gap-1 py-0.5">
-              <Sparkles className="h-3 w-3 text-amber-500" /> Summaries
+              <FileText className="h-3 w-3 text-amber-500" /> Summaries
             </Badge>
             <Badge variant="outline" className="gap-1 py-0.5">
               <CheckCircle2 className="h-3 w-3 text-blue-500" /> 100% Free · No Sign-Up
@@ -405,7 +404,7 @@ export function TranscriptToolClient({ platform }: TranscriptToolProps) {
             {showSummary ? (
               <div className="space-y-4">
                 <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-amber-500" /> Key Insights & Summary
+                  <FileText className="h-4 w-4 text-amber-500" /> Key Insights & Summary
                 </h4>
                 <ul className="space-y-2.5">
                   {summary.map((point, idx) => (

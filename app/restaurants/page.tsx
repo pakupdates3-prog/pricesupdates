@@ -17,7 +17,6 @@ import {
   Globe2,
   Building2,
   Clock,
-  Sparkles,
   Star,
   DollarSign,
   Coffee,
@@ -175,7 +174,7 @@ export default async function RestaurantsDirectoryPage({ searchParams }: Restaur
               <div className="space-y-3 max-w-2xl">
                 <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 text-xs font-semibold">
                   <UtensilsCrossed className="h-3.5 w-3.5" />
-                  <span>City-Wise Menu & Buffet Price Intelligence</span>
+                  <span>City-Wise Menu & Buffet Price Updates</span>
                 </div>
                 <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-foreground">
                   Restaurants & Dining Directory

@@ -53,7 +53,7 @@ export function LogoMark({ size = 36, className }: { size?: number; className?: 
 interface LogoProps {
   /** Mark size in px */
   size?: number
-  /** Show "Price Intelligence" line under the name */
+  /** Show "Prices Updates" line under the name */
   tagline?: string | null
   /** "dark" renders the wordmark in white for dark backgrounds */
   variant?: 'default' | 'dark'

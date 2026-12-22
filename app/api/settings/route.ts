@@ -21,7 +21,7 @@ export async function GET() {
       settingsMap['category_base'] = 'category'
     }
     if (!settingsMap['site_name']) {
-      settingsMap['site_name'] = 'Price Intelligence'
+      settingsMap['site_name'] = 'Prices Updates'
     }
     if (settingsMap['show_blog_in_menu'] === undefined) {
       settingsMap['show_blog_in_menu'] = 'true'

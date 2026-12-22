@@ -123,7 +123,7 @@ export default async function AdminDashboardPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Dashboard</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Overview of global price intelligence, published guides, and publishing workflow.
+            Overview of price updates, published guides, and publishing workflow.
           </p>
         </div>
 

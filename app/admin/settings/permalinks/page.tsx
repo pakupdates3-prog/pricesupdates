@@ -37,7 +37,7 @@ const PRESET_STRUCTURES = [
     name: 'Prices & Category Hierarchy',
     structure: '/prices/%category%/%postname%/',
     example: 'https://yoursite.com/prices/mobile-phones/samsung-galaxy-s26/',
-    description: 'Specialized for price intelligence platforms.',
+    description: 'Specialized for price updates platforms.',
   },
 ]
 

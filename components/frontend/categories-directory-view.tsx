@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import {
   Search,
-  Sparkles,
+  Tag,
   Smartphone,
   Laptop,
   Car,
@@ -256,8 +256,8 @@ export function CategoriesDirectoryView({
         <div className="relative space-y-6 max-w-4xl mx-auto text-center">
           {/* Subtle Tag */}
           <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-bold tracking-wide">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Official Price Intelligence Directory</span>
+            <Tag className="h-3.5 w-3.5" />
+            <span>Official Prices Updates Directory</span>
           </div>
 
           {/* Heading */}

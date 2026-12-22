@@ -94,7 +94,7 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    title: 'AI & Price Intelligence',
+    title: 'AI & Prices Updates',
     items: [
       { label: 'Mobile Specs Importer', href: '/admin/specs-importer', icon: Smartphone, badge: 'Single & Bulk' },
       { label: 'AI Content Generator', href: '/admin/ai-generator', icon: Sparkles, badge: 'AI' },

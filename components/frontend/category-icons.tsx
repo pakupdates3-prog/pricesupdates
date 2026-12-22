@@ -2,7 +2,7 @@ import {
   Smartphone, Laptop, Tablet, Tv, Monitor, Camera, Headphones, Headset, Watch,
   Cpu, HardDrive, MemoryStick, Zap, Gamepad2, Armchair, Refrigerator, WashingMachine, AirVent, Microwave, Fan, GlassWater, Sun,
   BatteryCharging, PlugZap, Plug, Car, Bike, CircleDot, Utensils, Hotel, BedDouble, Newspaper, Box, Joystick, PcCase, CircuitBoard,
-  Battery, MonitorSmartphone, Scale, Youtube, Facebook, Sparkles, Fuel, Server, type LucideIcon,
+  Battery, MonitorSmartphone, Scale, Youtube, Facebook, Fuel, Server, type LucideIcon,
 } from 'lucide-react'
 
 /** Icon for a category/menu link, picked from the last part of its URL. */

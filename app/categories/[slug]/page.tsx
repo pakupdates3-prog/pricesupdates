@@ -24,7 +24,7 @@ import {
   Globe2,
   X,
   Search,
-  Sparkles,
+  Tag,
 } from 'lucide-react'
 import { getMarketConfig, MARKETS } from '@/lib/localization/country-context'
 
@@ -295,7 +295,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             <div className="rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-muted/30 p-6 sm:p-8 shadow-sm space-y-6">
               <div className="space-y-3">
                 <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Tag className="h-3.5 w-3.5" />
                   <span>{market.labels.mobileSubtitle}</span>
                 </div>
 

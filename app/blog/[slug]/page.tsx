@@ -81,7 +81,7 @@ export default async function SingleBlogPage({ params, searchParams }: BlogPageP
     },
     publisher: {
       '@type': 'Organization',
-      name: 'Pricesupdates Global Price Intelligence',
+      name: 'Pricesupdates',
       url: process.env.NEXT_PUBLIC_APP_URL || 'https://pricesupdates.com',
     },
     image: post.featuredImage?.url ? [post.featuredImage.url] : [],

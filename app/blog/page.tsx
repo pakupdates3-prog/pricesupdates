@@ -6,11 +6,11 @@ import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Calendar, Clock, ChevronRight, BookOpen, Sparkles } from 'lucide-react'
+import { Calendar, Clock, ChevronRight, BookOpen } from 'lucide-react'
 import { estimateReadingTime, formatDate } from '@/lib/utils'
 
 export const metadata: Metadata = {
-  title: 'Blog & Market Updates | Pricesupdates Global Price Intelligence',
+  title: 'Blog & Market Updates | Pricesupdates',
   description: 'Stay updated with the latest smartphone price updates, global market analysis, price drop alerts, and comprehensive tech buying guides.',
   robots: {
     index: true,
@@ -74,7 +74,7 @@ export default async function BlogIndexPage() {
         {/* Post Grid */}
         {posts.length === 0 ? (
           <div className="text-center py-20 border rounded-2xl bg-muted/20">
-            <Sparkles className="h-10 w-10 text-muted-foreground/50 mx-auto mb-3" />
+            <BookOpen className="h-10 w-10 text-muted-foreground/50 mx-auto mb-3" />
             <h3 className="text-base font-semibold">No published articles yet</h3>
             <p className="text-xs text-muted-foreground mt-1">
               New market updates and phone reviews are actively being compiled.

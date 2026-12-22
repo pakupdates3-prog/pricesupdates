@@ -181,7 +181,7 @@ function DirectEditor({ html, onHtml }: { html: string; onHtml: (h: string) => v
 export function TiptapEditor({
   value,
   onChange,
-  placeholder = 'Write your article, review, or price intelligence guide here…',
+  placeholder = 'Write your article, review, or price updates guide here…',
   className,
 }: TiptapEditorProps) {
   const [viewMode, setViewMode] = React.useState<ViewMode>('visual')
@@ -386,7 +386,7 @@ export function TiptapEditor({
     if (type === 'price') {
       html = `
         <div class="my-5 p-4 rounded-xl border-l-4 border-amber-500 bg-amber-500/10 text-slate-800 dark:text-slate-200">
-          <p class="font-bold text-amber-700 dark:text-amber-400 text-sm mb-1">⚠️ Price Intelligence &amp; Verification Note:</p>
+          <p class="font-bold text-amber-700 dark:text-amber-400 text-sm mb-1">⚠️ Prices Updates &amp; Verification Note:</p>
           <p class="text-sm">Retail rates, promotional discounts, and availability vary across local markets. Always verify warranty terms and official packaging prior to purchase.</p>
         </div>
       `

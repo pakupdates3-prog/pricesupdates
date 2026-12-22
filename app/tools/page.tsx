@@ -5,7 +5,7 @@ import { FrontendFooter } from '@/components/frontend/footer'
 import {
   Youtube,
   Facebook,
-  Sparkles,
+  Tag,
   ArrowRight,
   Clock,
   FileText,
@@ -62,7 +62,7 @@ export default function ToolsHubPage() {
         <div className="border-b border-border bg-gradient-to-b from-muted/50 via-background to-background py-12 md:py-20">
           <div className="container mx-auto max-w-5xl px-4 space-y-4 text-center">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-              <Sparkles className="h-3.5 w-3.5" />
+              <Tag className="h-3.5 w-3.5" />
               <span>Free Online Utilities</span>
             </div>
 

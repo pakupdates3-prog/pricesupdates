@@ -21,7 +21,7 @@ export function getCountryMetadata(countryCodeOrSlug: string): Metadata {
 
   if (!country) {
     return {
-      title: `${appName} — Global Product Price Intelligence`,
+      title: `${appName} — Prices Updates`,
       description: `Daily updated mobile phone, laptop, solar panel, and retail prices worldwide with official taxes and currency conversion.`,
     }
   }

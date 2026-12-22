@@ -228,7 +228,7 @@ export default function AdminPostsPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Posts Manager</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage your articles, price intelligence guides, and SEO publications.
+            Manage your articles, price updates guides, and SEO publications.
           </p>
         </div>
 

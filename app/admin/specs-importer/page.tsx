@@ -1742,7 +1742,7 @@ export default function SpecsImporterPage() {
                     <Badge variant="outline" className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 text-[10px]">
                       Live Template Structure
                     </Badge>
-                    <span className="text-xs text-muted-foreground">Standardized Specification Layout &amp; Global Price Intelligence</span>
+                    <span className="text-xs text-muted-foreground">Standardized Specification Layout &amp; Prices Updates</span>
                   </div>
                   <Badge variant="outline" className="text-emerald-600 text-[10px]">
                     22 Countries Included

@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Search, Palette, Menu, X, ChevronDown, ArrowRight, Newspaper, Scale, Youtube, Facebook, Sparkles } from 'lucide-react'
+import { Search, Palette, Menu, X, ChevronDown, ArrowRight, Newspaper, Scale, Youtube, Facebook } from 'lucide-react'
 import { iconFor } from '@/components/frontend/category-icons'
 import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
@@ -251,7 +251,7 @@ export function FrontendHeader() {
             />
           ) : (
             <>
-              <Logo size={38} tagline="Global Price Intelligence" />
+              <Logo size={38} tagline="Prices Updates" />
             </>
           )}
         </Link>
@@ -282,9 +282,6 @@ export function FrontendHeader() {
                   <div className="flex gap-3">
                     <div className="flex w-52 shrink-0 flex-col justify-between rounded-xl bg-gradient-to-br from-blue-600 to-blue-900 p-4 text-white">
                       <div>
-                        <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
-                          <Sparkles className="h-4 w-4" />
-                        </span>
                         <p className="text-base font-bold leading-tight">{m.label}</p>
                         <p className="mt-1.5 text-xs leading-relaxed text-blue-100">{b?.text}</p>
                       </div>

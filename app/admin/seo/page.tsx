@@ -236,7 +236,7 @@ export default function AdminSeoSettingsPage() {
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Default Site Title</Label>
-              <Input value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)} placeholder="Pricesupdates — Global Price Intelligence" maxLength={120} />
+              <Input value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)} placeholder="Pricesupdates — Prices Updates" maxLength={120} />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Default Meta Description</Label>

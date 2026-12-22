@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import {
   Globe2,
   Search,
-  Sparkles,
   ArrowRight,
   TrendingUp,
   CheckCircle2,
