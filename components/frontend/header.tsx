@@ -4,7 +4,12 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Search, Palette, Menu, X, ChevronDown } from 'lucide-react'
+import {
+  Search, Palette, Menu, X, ChevronDown, ArrowRight, Smartphone, Laptop, Tablet, Tv, Monitor, Camera, Headphones, Headset, Watch,
+  Cpu, HardDrive, MemoryStick, Zap, Gamepad2, Armchair, Refrigerator, WashingMachine, AirVent, Microwave, Fan, GlassWater, Sun,
+  BatteryCharging, PlugZap, Plug, Car, Bike, CircleDot, Utensils, Hotel, BedDouble, Newspaper, Box, Joystick, PcCase, CircuitBoard,
+  Battery, MonitorSmartphone, Scale, Youtube, Facebook, Sparkles, Fuel, Server, type LucideIcon,
+} from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import {
@@ -114,6 +119,25 @@ const TOOL_LINKS: NavItem[] = [
   { href: '/tools/youtube-transcript', label: 'YouTube Transcript Generator', desc: 'Get the text of any YouTube video' },
   { href: '/tools/facebook-transcript', label: 'Facebook Transcript Generator', desc: 'Get the text of any Facebook video' },
 ]
+
+const ICONS: Record<string, LucideIcon> = {
+  'mobile-phones': Smartphone, laptops: Laptop, tablets: Tablet, tvs: Tv, monitors: Monitor, cameras: Camera,
+  headphones: Headphones, earbuds: Headset, smartwatches: Watch,
+  gpu: MonitorSmartphone, cpu: Cpu, motherboard: CircuitBoard, ram: MemoryStick, ssd: HardDrive, hdd: Server, psu: PlugZap, 'pc-cases': PcCase,
+  'gaming-pc': Gamepad2, 'gaming-laptop': Laptop, 'gaming-monitor': Monitor, console: Joystick, controller: Gamepad2, 'gaming-chair': Armchair,
+  refrigerator: Refrigerator, 'washing-machine': WashingMachine, 'air-conditioner': AirVent, microwave: Microwave, 'air-cooler': Fan, 'water-dispenser': GlassWater,
+  'solar-panel': Sun, inverter: Zap, generator: Fuel, ups: Plug, battery: BatteryCharging,
+  cars: Car, bikes: Bike, motorcycles: Bike, tyres: CircleDot, 'car-batteries': Battery,
+  restaurants: Utensils, hotels: Hotel, hostels: BedDouble, blog: Newspaper,
+}
+const iconFor = (href: string): LucideIcon => ICONS[href.split('/').filter(Boolean).pop() || ''] || Box
+
+const BLURBS: Record<string, { text: string; cta: string; href: string }> = {
+  Electronics: { text: 'Phones, laptops, TVs and more, with verified prices and full specs.', cta: 'All Electronics', href: '/categories/electronics' },
+  'Computing & Gaming': { text: 'PC parts and gaming gear, compared side by side.', cta: 'All Computing', href: '/categories/computing' },
+  'Home & Power': { text: 'Appliances, solar and backup power at real market rates.', cta: 'All Home & Power', href: '/categories/appliances' },
+  Others: { text: 'Cars, bikes, restaurants, hotels and the latest from our blog.', cta: 'Browse all categories', href: '/categories' },
+}
 
 const menuActive = (m: NavMenu, pathname: string) =>
   m.sections.some((sec) => sec.items.some((i) => pathname === i.href || pathname.startsWith(i.href + '/'))) ||
@@ -266,44 +290,73 @@ export function FrontendHeader() {
               label={m.label}
               active={menuActive(m, pathname)}
               align={idx >= 2 ? 'right' : 'left'}
-              width={m.sections.length > 1 ? 'w-[520px]' : 'w-[440px]'}
+              width="w-[680px]"
             >
-              {(close) => (
-                <>
-                  <div className={`grid gap-x-4 ${m.sections.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                    {m.sections.map((sec, i) => (
-                      <div key={i}>
-                        {sec.heading && (
-                          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-primary">{sec.heading}</p>
-                        )}
-                        <div className={m.sections.length > 1 ? '' : 'grid grid-cols-2'}>
-                          {sec.items.map((it) => (
-                            <Link
-                              key={it.href}
-                              href={it.href}
-                              onClick={close}
-                              className="block rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
-                            >
-                              {it.label}
-                            </Link>
-                          ))}
-                        </div>
+              {(close) => {
+                const b = BLURBS[m.label]
+                return (
+                  <div className="flex gap-3">
+                    <div className="flex w-52 shrink-0 flex-col justify-between rounded-xl bg-gradient-to-br from-blue-600 to-blue-900 p-4 text-white">
+                      <div>
+                        <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
+                          <Sparkles className="h-4 w-4" />
+                        </span>
+                        <p className="text-base font-bold leading-tight">{m.label}</p>
+                        <p className="mt-1.5 text-xs leading-relaxed text-blue-100">{b?.text}</p>
                       </div>
-                    ))}
+                      {b && (
+                        <Link
+                          href={b.href}
+                          onClick={close}
+                          className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-white hover:underline"
+                        >
+                          {b.cta} <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-2 py-1">
+                      {m.sections.map((sec, i) => (
+                        <div key={i}>
+                          {sec.heading && (
+                            <p className="px-2 pb-1 pt-1 text-[11px] font-bold uppercase tracking-wider text-primary">{sec.heading}</p>
+                          )}
+                          <div className="grid grid-cols-2 gap-0.5">
+                            {sec.items.map((it) => {
+                              const Icon = iconFor(it.href)
+                              return (
+                                <Link
+                                  key={it.href}
+                                  href={it.href}
+                                  onClick={close}
+                                  className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-primary/10"
+                                >
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-950/50 dark:text-blue-300">
+                                    <Icon className="h-4 w-4" />
+                                  </span>
+                                  <span className="truncate">{it.label}</span>
+                                </Link>
+                              )
+                            })}
+                            {m.label === 'Others' && showBlogInMenu && i === m.sections.length - 1 && (
+                              <Link
+                                href="/blog"
+                                onClick={close}
+                                className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-primary/10"
+                              >
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-950/50 dark:text-blue-300">
+                                  <Newspaper className="h-4 w-4" />
+                                </span>
+                                <span className="truncate">Blog</span>
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  {(m.href || (m.label === 'Others' && showBlogInMenu)) && <div className="my-1.5 border-t border-border" />}
-                  {m.label === 'Others' && showBlogInMenu && (
-                    <Link href="/blog" onClick={close} className="block rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
-                      Blog
-                    </Link>
-                  )}
-                  {m.href && (
-                    <Link href={m.href} onClick={close} className="block rounded-md px-3 py-2 text-sm font-semibold text-primary hover:bg-muted">
-                      View all {m.label} →
-                    </Link>
-                  )}
-                </>
-              )}
+                )
+              }}
             </NavDropdown>
           ))}
 
@@ -311,9 +364,14 @@ export function FrontendHeader() {
             {(close) => (
               <>
                 {TOOL_LINKS.map((t) => (
-                  <Link key={t.href} href={t.href} onClick={close} className="flex flex-col gap-0.5 rounded-md px-3 py-2 hover:bg-muted">
-                    <span className="text-sm font-medium text-foreground">{t.label}</span>
-                    {t.desc && <span className="text-xs text-muted-foreground">{t.desc}</span>}
+                  <Link key={t.href} href={t.href} onClick={close} className="group flex items-start gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-primary/10">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-950/50 dark:text-blue-300">
+                      {t.href === '/compare' ? <Scale className="h-4 w-4" /> : t.href.includes('youtube') ? <Youtube className="h-4 w-4" /> : <Facebook className="h-4 w-4" />}
+                    </span>
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium text-foreground">{t.label}</span>
+                      {t.desc && <span className="text-xs text-muted-foreground">{t.desc}</span>}
+                    </span>
                   </Link>
                 ))}
                 <div className="my-1.5 border-t border-border" />
