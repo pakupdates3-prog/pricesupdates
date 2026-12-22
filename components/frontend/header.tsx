@@ -119,27 +119,53 @@ const menuActive = (m: NavMenu, pathname: string) =>
   m.sections.some((sec) => sec.items.some((i) => pathname === i.href || pathname.startsWith(i.href + '/'))) ||
   (!!m.href && (pathname === m.href || pathname.startsWith(m.href + '/')))
 
-/** One dropdown that opens on hover (desktop) and on click. */
-function NavDropdown({ menu, active, children }: { menu: { label: string }; active: boolean; children: React.ReactNode }) {
+/**
+ * One dropdown that opens on hover and on click. The panel is plain CSS (absolute, right under its own
+ * button), so it never lands anywhere else, whatever browser extensions do to the page.
+ */
+function NavDropdown({
+  label,
+  active,
+  align = 'left',
+  width = 'w-[520px]',
+  children,
+}: {
+  label: string
+  active: boolean
+  align?: 'left' | 'right'
+  width?: string
+  children: (close: () => void) => React.ReactNode
+}) {
   const [open, setOpen] = React.useState(false)
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const show = () => { if (timer.current) clearTimeout(timer.current); setOpen(true) }
-  const hide = () => { timer.current = setTimeout(() => setOpen(false), 120) }
+  const hide = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 150) }
   return (
-    <div onMouseEnter={show} onMouseLeave={hide}>
-      <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
-        <DropdownMenuTrigger asChild>
-          <button
-            className={`inline-flex items-center gap-1 rounded-md px-3 py-2 font-medium transition-colors outline-none ${
-              active || open ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-            }`}
-          >
-            {menu.label}
-            <ChevronDown className={`h-3.5 w-3.5 opacity-70 transition-transform ${open ? 'rotate-180' : ''}`} />
-          </button>
-        </DropdownMenuTrigger>
-        {children}
-      </DropdownMenu>
+    <div
+      className="relative"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}
+    >
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`inline-flex items-center gap-1 rounded-md px-3 py-2 font-medium transition-colors outline-none ${
+          active || open ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+        }`}
+      >
+        {label}
+        <ChevronDown className={`h-3.5 w-3.5 opacity-70 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className={`absolute top-full z-50 pt-2 ${align === 'right' ? 'right-0' : 'left-0'}`}>
+          <div className={`${width} max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-xl`}>
+            {children(() => setOpen(false))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -234,67 +260,68 @@ export function FrontendHeader() {
             Home
           </Link>
 
-          {NAV_MENUS.map((m) => (
-            <NavDropdown key={m.label} menu={m} active={menuActive(m, pathname)}>
-              <DropdownMenuContent
-                align="start"
-                sideOffset={6}
-                onMouseEnter={() => {}}
-                className={`p-2 ${m.sections.length > 1 ? 'w-[520px]' : 'w-[440px]'}`}
-              >
-                <div className={`grid gap-x-4 ${m.sections.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                  {m.sections.map((sec, i) => (
-                    <div key={i}>
-                      {sec.heading && (
-                        <DropdownMenuLabel className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-primary">
-                          {sec.heading}
-                        </DropdownMenuLabel>
-                      )}
-                      <div className={m.sections.length > 1 ? '' : 'grid grid-cols-2'}>
-                        {sec.items.map((it) => (
-                          <DropdownMenuItem key={it.href} asChild className="cursor-pointer rounded-md px-3 py-2">
-                            <Link href={it.href} className="text-sm font-medium text-foreground">{it.label}</Link>
-                          </DropdownMenuItem>
-                        ))}
+          {NAV_MENUS.map((m, idx) => (
+            <NavDropdown
+              key={m.label}
+              label={m.label}
+              active={menuActive(m, pathname)}
+              align={idx >= 2 ? 'right' : 'left'}
+              width={m.sections.length > 1 ? 'w-[520px]' : 'w-[440px]'}
+            >
+              {(close) => (
+                <>
+                  <div className={`grid gap-x-4 ${m.sections.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {m.sections.map((sec, i) => (
+                      <div key={i}>
+                        {sec.heading && (
+                          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-primary">{sec.heading}</p>
+                        )}
+                        <div className={m.sections.length > 1 ? '' : 'grid grid-cols-2'}>
+                          {sec.items.map((it) => (
+                            <Link
+                              key={it.href}
+                              href={it.href}
+                              onClick={close}
+                              className="block rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                            >
+                              {it.label}
+                            </Link>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-                {m.href && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2">
-                      <Link href={m.href} className="text-sm font-semibold text-primary">View all {m.label} →</Link>
-                    </DropdownMenuItem>
-                  </>
-                )}
-                {m.label === 'Others' && showBlogInMenu && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2">
-                      <Link href="/blog" className="text-sm font-medium text-foreground">Blog</Link>
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
+                    ))}
+                  </div>
+                  {(m.href || (m.label === 'Others' && showBlogInMenu)) && <div className="my-1.5 border-t border-border" />}
+                  {m.label === 'Others' && showBlogInMenu && (
+                    <Link href="/blog" onClick={close} className="block rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
+                      Blog
+                    </Link>
+                  )}
+                  {m.href && (
+                    <Link href={m.href} onClick={close} className="block rounded-md px-3 py-2 text-sm font-semibold text-primary hover:bg-muted">
+                      View all {m.label} →
+                    </Link>
+                  )}
+                </>
+              )}
             </NavDropdown>
           ))}
 
-          <NavDropdown menu={{ label: 'Tools & Calculators' }} active={isActive('/tools') || isActive('/compare')}>
-            <DropdownMenuContent align="start" sideOffset={6} className="w-80 p-1.5">
-              {TOOL_LINKS.map((t) => (
-                <DropdownMenuItem key={t.href} asChild className="cursor-pointer rounded-md px-3 py-2">
-                  <Link href={t.href} className="flex w-full flex-col !items-start gap-0.5 text-left">
+          <NavDropdown label="Tools & Calculators" active={isActive('/tools') || isActive('/compare')} align="right" width="w-80">
+            {(close) => (
+              <>
+                {TOOL_LINKS.map((t) => (
+                  <Link key={t.href} href={t.href} onClick={close} className="flex flex-col gap-0.5 rounded-md px-3 py-2 hover:bg-muted">
                     <span className="text-sm font-medium text-foreground">{t.label}</span>
                     {t.desc && <span className="text-xs text-muted-foreground">{t.desc}</span>}
                   </Link>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2">
-                <Link href="/tools" className="text-sm font-medium text-primary">View all tools →</Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
+                ))}
+                <div className="my-1.5 border-t border-border" />
+                <Link href="/tools" onClick={close} className="block rounded-md px-3 py-2 text-sm font-medium text-primary hover:bg-muted">
+                  View all tools →
+                </Link>
+              </>
+            )}
           </NavDropdown>
         </nav>
 
