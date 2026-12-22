@@ -14,7 +14,13 @@ export function isCountrySlug(slug: string): boolean {
   return !!findCountryBySlug(slug)
 }
 
-export function getCountryMetadata(countryCodeOrSlug: string): Metadata {
+/**
+ * hreflang values must be language or language-region codes (a bare country code like "pk" is invalid),
+ * so every country is declared as English for that region, e.g. en-PK.
+ */
+export const hreflangFor = (countryCode: string) => `en-${countryCode.toUpperCase()}`
+
+export function getCountryMetadata(countryCodeOrSlug: string, opts?: { canonicalPath?: string }): Metadata {
   const country = findCountryBySlug(countryCodeOrSlug)
   const appName = 'Pricesupdates'
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
@@ -53,7 +59,7 @@ export function getCountryMetadata(countryCodeOrSlug: string): Metadata {
   // Google International SEO hreflangs for all supported countries
   const languages: Record<string, string> = {}
   COUNTRIES_LIST.forEach((c) => {
-    languages[c.code.toLowerCase()] = `${siteUrl}/${c.code.toLowerCase()}`
+    languages[hreflangFor(c.code)] = `${siteUrl}/${c.code.toLowerCase()}`
   })
   languages['x-default'] = `${siteUrl}/`
 
@@ -62,13 +68,13 @@ export function getCountryMetadata(countryCodeOrSlug: string): Metadata {
     description,
     keywords,
     alternates: {
-      canonical: `${siteUrl}/${codeLower}`,
+      canonical: opts?.canonicalPath !== undefined ? `${siteUrl}${opts.canonicalPath}` : `${siteUrl}/${codeLower}`,
       languages,
     },
     openGraph: {
       title,
       description,
-      url: `${siteUrl}/${codeLower}`,
+      url: opts?.canonicalPath !== undefined ? `${siteUrl}${opts.canonicalPath}` : `${siteUrl}/${codeLower}`,
       siteName: appName,
       type: 'website',
       locale: 'en_US',

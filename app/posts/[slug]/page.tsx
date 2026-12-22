@@ -172,7 +172,7 @@ export async function generateMetadata({ params, searchParams }: PostPageProps):
   const languages: Record<string, string> = {}
   if (!isRestaurant) {
     COUNTRIES_LIST.forEach((c) => {
-      languages[c.code.toLowerCase()] = `/posts/${post.slug}?country=${c.code.toLowerCase()}`
+      languages[`en-${c.code.toUpperCase()}`] = `/posts/${post.slug}?country=${c.code.toLowerCase()}`
     })
   }
 

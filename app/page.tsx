@@ -21,7 +21,8 @@ export async function generateMetadata({ searchParams }: HomePageProps): Promise
     'PK'
   ).toUpperCase()
 
-  return getCountryMetadata(countryCode)
+  // The home page at "/" is one URL whatever the visitor's country, so it is its own canonical (and the x-default).
+  return getCountryMetadata(countryCode, { canonicalPath: '/' })
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
