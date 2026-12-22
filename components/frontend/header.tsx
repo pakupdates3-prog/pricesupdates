@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Search, Globe, Palette, Menu, X, ChevronDown } from 'lucide-react'
+import { Search, Palette, Menu, X, ChevronDown } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,22 +25,124 @@ const THEMES = [
   { key: 'premium-dark', name: 'Premium Dark' },
 ]
 
-const NAV_LINKS = [
-  { href: '/categories', label: 'Categories' },
-  { href: '/categories/mobile-phones', label: 'Mobiles' },
-  { href: '/categories/laptops', label: 'Laptops' },
-  { href: '/restaurants', label: 'Restaurants' },
-  { href: '/hotels', label: 'Hotels' },
-  { href: '/categories/solar-power', label: 'Solar' },
-  { href: '/compare', label: 'Compare' },
+type NavItem = { href: string; label: string; desc?: string }
+type NavSection = { heading?: string; items: NavItem[] }
+type NavMenu = { label: string; href?: string; sections: NavSection[]; wide?: boolean }
+
+const c = (slug: string, label: string): NavItem => ({ href: '/categories/' + slug, label })
+
+/** Main menus: 4 category menus + Tools & Calculators. Everything not closely related sits under "Others". */
+const NAV_MENUS: NavMenu[] = [
+  {
+    label: 'Electronics',
+    href: '/categories/electronics',
+    wide: true,
+    sections: [
+      {
+        items: [
+          c('mobile-phones', 'Mobile Phones'), c('laptops', 'Laptops'), c('tablets', 'Tablets'),
+          c('tvs', 'TVs'), c('monitors', 'Monitors'), c('cameras', 'Cameras'),
+          c('headphones', 'Headphones'), c('earbuds', 'Earbuds'), c('smartwatches', 'Smartwatches'),
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Computing & Gaming',
+    href: '/categories/computing',
+    wide: true,
+    sections: [
+      {
+        heading: 'PC Components',
+        items: [
+          c('gpu', 'Graphics Cards'), c('cpu', 'Processors'), c('motherboard', 'Motherboards'), c('ram', 'RAM'),
+          c('ssd', 'SSD'), c('hdd', 'Hard Drives'), c('psu', 'Power Supplies'), c('pc-cases', 'PC Cases'),
+        ],
+      },
+      {
+        heading: 'Gaming',
+        items: [
+          c('gaming-pc', 'Gaming PCs'), c('gaming-laptop', 'Gaming Laptops'), c('gaming-monitor', 'Gaming Monitors'),
+          c('console', 'Consoles'), c('controller', 'Controllers'), c('gaming-chair', 'Gaming Chairs'),
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Home & Power',
+    href: '/categories/appliances',
+    wide: true,
+    sections: [
+      {
+        heading: 'Appliances',
+        items: [
+          c('refrigerator', 'Refrigerators'), c('washing-machine', 'Washing Machines'), c('air-conditioner', 'Air Conditioners'),
+          c('microwave', 'Microwaves'), c('air-cooler', 'Air Coolers'), c('water-dispenser', 'Water Dispensers'),
+        ],
+      },
+      {
+        heading: 'Power & Solar',
+        items: [
+          c('solar-panel', 'Solar Panels'), c('inverter', 'Inverters'), c('generator', 'Generators'),
+          c('ups', 'UPS'), c('battery', 'Batteries'),
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Others',
+    wide: true,
+    sections: [
+      {
+        heading: 'Automotive',
+        items: [c('cars', 'Cars'), c('bikes', 'Bikes'), c('motorcycles', 'Motorcycles'), c('tyres', 'Tyres'), c('car-batteries', 'Car Batteries')],
+      },
+      {
+        heading: 'Food & Travel',
+        items: [
+          { href: '/restaurants', label: 'Restaurants & Dining' },
+          { href: '/hotels', label: 'Hotels' },
+          { href: '/hostels', label: 'Hostels' },
+        ],
+      },
+    ],
+  },
 ]
 
-const TOOL_LINKS = [
+const TOOL_LINKS: NavItem[] = [
+  { href: '/compare', label: 'Compare Products', desc: 'Put two phones or laptops side by side' },
   { href: '/tools/youtube-transcript', label: 'YouTube Transcript Generator', desc: 'Get the text of any YouTube video' },
   { href: '/tools/facebook-transcript', label: 'Facebook Transcript Generator', desc: 'Get the text of any Facebook video' },
 ]
 
-import { COUNTRIES_LIST, MARKETS, getMarketConfig } from '@/lib/localization/country-context'
+const menuActive = (m: NavMenu, pathname: string) =>
+  m.sections.some((sec) => sec.items.some((i) => pathname === i.href || pathname.startsWith(i.href + '/'))) ||
+  (!!m.href && (pathname === m.href || pathname.startsWith(m.href + '/')))
+
+/** One dropdown that opens on hover (desktop) and on click. */
+function NavDropdown({ menu, active, children }: { menu: { label: string }; active: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false)
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const show = () => { if (timer.current) clearTimeout(timer.current); setOpen(true) }
+  const hide = () => { timer.current = setTimeout(() => setOpen(false), 120) }
+  return (
+    <div onMouseEnter={show} onMouseLeave={hide}>
+      <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+        <DropdownMenuTrigger asChild>
+          <button
+            className={`inline-flex items-center gap-1 rounded-md px-3 py-2 font-medium transition-colors outline-none ${
+              active || open ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+            }`}
+          >
+            {menu.label}
+            <ChevronDown className={`h-3.5 w-3.5 opacity-70 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </DropdownMenuTrigger>
+        {children}
+      </DropdownMenu>
+    </div>
+  )
+}
 
 export function FrontendHeader() {
   const { theme, setTheme } = useTheme()
@@ -51,9 +153,7 @@ export function FrontendHeader() {
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState('')
   const searchInputRef = React.useRef<HTMLInputElement>(null)
-  const [selectedCountry, setSelectedCountry] = React.useState(MARKETS.PK)
   const [showBlogInMenu, setShowBlogInMenu] = React.useState(true)
-  const [availableCountries, setAvailableCountries] = React.useState(COUNTRIES_LIST)
   const [headerLogo, setHeaderLogo] = React.useState('')
   const [headerLogoHeight, setHeaderLogoHeight] = React.useState('36')
 
@@ -79,32 +179,10 @@ export function FrontendHeader() {
   }, [searchOpen])
 
   React.useEffect(() => {
-    // 1. Check user_country cookie
-    const match = document.cookie.match(/(?:^|;\s*)user_country=([A-Z]{2})/i)
-    if (match && match[1]) {
-      const cfg = getMarketConfig(match[1])
-      setSelectedCountry(cfg)
-    } else {
-      // 2. Auto-detect from IP via API
-      fetch('/api/geo/detect')
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.market) {
-            setSelectedCountry(data.market)
-          }
-        })
-        .catch(() => {})
+    // the visitor's country is detected by IP and remembered in a cookie (no manual picker in the header)
+    if (!/(?:^|;\s*)user_country=/i.test(document.cookie)) {
+      fetch('/api/geo/detect').catch(() => {})
     }
-
-    // Load active countries from API
-    fetch('/api/countries')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.success && Array.isArray(data.countries) && data.countries.length > 0) {
-          setAvailableCountries(data.countries)
-        }
-      })
-      .catch(() => {})
 
     // Load settings (blog menu, header logo)
     fetch('/api/settings')
@@ -124,29 +202,6 @@ export function FrontendHeader() {
       })
       .catch(() => {})
   }, [])
-
-  const handleCountryChange = async (code: string) => {
-    try {
-      // Write cookie client-side immediately
-      document.cookie = `user_country=${code}; path=/; max-age=31536000; SameSite=Lax`
-
-      // Also sync server cookie via POST
-      await fetch('/api/geo/detect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ countryCode: code }),
-      })
-
-      // Update state
-      const targetMarket = getMarketConfig(code)
-      setSelectedCountry(targetMarket)
-
-      // Reload so all server components (H1, pricing, sidebar) re-render immediately
-      window.location.reload()
-    } catch {
-      window.location.reload()
-    }
-  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -169,65 +224,78 @@ export function FrontendHeader() {
 
         {/* Desktop Nav Links */}
         <nav className="hidden xl:flex items-center gap-1 text-sm" aria-label="Main">
-          {NAV_LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              aria-current={isActive(l.href) ? 'page' : undefined}
-              className={`rounded-md px-3 py-2 font-medium transition-colors ${
-                isActive(l.href)
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-              }`}
-            >
-              {l.label}
-            </Link>
+          <Link
+            href="/"
+            aria-current={pathname === '/' ? 'page' : undefined}
+            className={`rounded-md px-3 py-2 font-medium transition-colors ${
+              pathname === '/' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+            }`}
+          >
+            Home
+          </Link>
+
+          {NAV_MENUS.map((m) => (
+            <NavDropdown key={m.label} menu={m} active={menuActive(m, pathname)}>
+              <DropdownMenuContent
+                align="start"
+                sideOffset={6}
+                onMouseEnter={() => {}}
+                className={`p-2 ${m.sections.length > 1 ? 'w-[520px]' : 'w-[440px]'}`}
+              >
+                <div className={`grid gap-x-4 ${m.sections.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {m.sections.map((sec, i) => (
+                    <div key={i}>
+                      {sec.heading && (
+                        <DropdownMenuLabel className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-primary">
+                          {sec.heading}
+                        </DropdownMenuLabel>
+                      )}
+                      <div className={m.sections.length > 1 ? '' : 'grid grid-cols-2'}>
+                        {sec.items.map((it) => (
+                          <DropdownMenuItem key={it.href} asChild className="cursor-pointer rounded-md px-3 py-2">
+                            <Link href={it.href} className="text-sm font-medium text-foreground">{it.label}</Link>
+                          </DropdownMenuItem>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {m.href && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2">
+                      <Link href={m.href} className="text-sm font-semibold text-primary">View all {m.label} →</Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {m.label === 'Others' && showBlogInMenu && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2">
+                      <Link href="/blog" className="text-sm font-medium text-foreground">Blog</Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </NavDropdown>
           ))}
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                className={`inline-flex items-center gap-1 rounded-md px-3 py-2 font-medium transition-colors outline-none ${
-                  isActive('/tools')
-                    ? 'bg-muted text-foreground'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                }`}
-              >
-                Tools
-                <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-72 p-1.5">
+          <NavDropdown menu={{ label: 'Tools & Calculators' }} active={isActive('/tools') || isActive('/compare')}>
+            <DropdownMenuContent align="start" sideOffset={6} className="w-80 p-1.5">
               {TOOL_LINKS.map((t) => (
                 <DropdownMenuItem key={t.href} asChild className="cursor-pointer rounded-md px-3 py-2">
                   <Link href={t.href} className="flex w-full flex-col !items-start gap-0.5 text-left">
                     <span className="text-sm font-medium text-foreground">{t.label}</span>
-                    <span className="text-xs text-muted-foreground">{t.desc}</span>
+                    {t.desc && <span className="text-xs text-muted-foreground">{t.desc}</span>}
                   </Link>
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild className="cursor-pointer rounded-md px-3 py-2">
-                <Link href="/tools" className="text-sm font-medium text-primary">
-                  View all tools →
-                </Link>
+                <Link href="/tools" className="text-sm font-medium text-primary">View all tools →</Link>
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
-
-          {showBlogInMenu && (
-            <Link
-              href="/blog"
-              aria-current={isActive('/blog') ? 'page' : undefined}
-              className={`rounded-md px-3 py-2 font-medium transition-colors ${
-                isActive('/blog')
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-              }`}
-            >
-              Blog
-            </Link>
-          )}
+          </NavDropdown>
         </nav>
 
         {/* Right Controls: Search, Country, Theme, Admin */}
@@ -246,50 +314,6 @@ export function FrontendHeader() {
               Ctrl+K
             </kbd>
           </Button>
-
-          {/* Country Selector */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="xs" className="h-8 px-2 text-xs flex items-center space-x-1.5 border border-border/60">
-                <Globe className="h-3.5 w-3.5 text-blue-500" />
-                <span className="font-semibold">{selectedCountry.flag}</span>
-                <span className="hidden sm:inline font-medium">{selectedCountry.name}</span>
-                <span className="hidden md:inline font-mono text-[10px] text-muted-foreground">({selectedCountry.currency})</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel className="text-xs flex justify-between items-center">
-                <span>Select Your Country / Market</span>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {availableCountries.map((c) => {
-                const isSelected = selectedCountry.code === c.code
-                return (
-                  <DropdownMenuItem
-                    key={c.code}
-                    onClick={() => handleCountryChange(c.code)}
-                    className={`text-xs flex justify-between items-center cursor-pointer py-2 ${
-                      isSelected ? 'bg-primary/10 font-bold text-primary' : ''
-                    }`}
-                  >
-                    <span className="flex items-center space-x-2">
-                      <span className="text-base">{c.flag}</span>
-                      <span>{c.name}</span>
-                    </span>
-                    <span className="font-mono text-[10px] text-muted-foreground font-semibold">
-                      {c.currency}
-                    </span>
-                  </DropdownMenuItem>
-                )
-              })}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild className="cursor-pointer text-xs font-bold text-primary py-2">
-                <Link href="/countries">
-                  🌐 Browse All 50+ Countries →
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
 
           {/* 6 Theme Selector */}
           <DropdownMenu>
@@ -313,11 +337,6 @@ export function FrontendHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Admin shortcut */}
-          <Button variant="outline" size="xs" asChild className="hidden sm:inline-flex text-xs h-8">
-            <Link href="/admin">CMS Admin</Link>
-          </Button>
-
           {/* Mobile Menu Toggle */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -332,50 +351,73 @@ export function FrontendHeader() {
       {mobileMenuOpen && (
         <div className="xl:hidden border-b border-border bg-background px-4 py-3">
           <nav className="flex flex-col text-sm" aria-label="Mobile">
-            {[...NAV_LINKS, ...(showBlogInMenu ? [{ href: '/blog', label: 'Blog' }] : [])].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={isActive(l.href) ? 'page' : undefined}
-                className={`rounded-md px-3 py-2.5 font-medium ${
-                  isActive(l.href) ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                }`}
-              >
-                {l.label}
-              </Link>
-            ))}
-
-            <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-              Tools
-            </p>
-            {TOOL_LINKS.map((t) => (
-              <Link
-                key={t.href}
-                href={t.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-md px-3 py-2.5 text-muted-foreground hover:bg-muted/60 hover:text-foreground font-medium"
-              >
-                {t.label}
-              </Link>
-            ))}
             <Link
-              href="/tools"
+              href="/"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-md px-3 py-2.5 font-medium text-primary"
+              className={`rounded-md px-3 py-2.5 font-medium ${pathname === '/' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
             >
-              View all tools →
+              Home
             </Link>
 
-            <div className="mt-2 border-t border-border pt-2">
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block rounded-md px-3 py-2.5 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-              >
-                CMS Admin
-              </Link>
-            </div>
+            {NAV_MENUS.map((m) => (
+              <details key={m.label} className="group" open={menuActive(m, pathname)}>
+                <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-2.5 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+                  {m.label}
+                  <ChevronDown className="h-4 w-4 opacity-70 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="pb-2 pl-3">
+                  {m.sections.map((sec, i) => (
+                    <div key={i}>
+                      {sec.heading && (
+                        <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-primary">{sec.heading}</p>
+                      )}
+                      {sec.items.map((it) => (
+                        <Link
+                          key={it.href}
+                          href={it.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="block rounded-md px-3 py-2 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        >
+                          {it.label}
+                        </Link>
+                      ))}
+                    </div>
+                  ))}
+                  {m.href && (
+                    <Link href={m.href} onClick={() => setMobileMenuOpen(false)} className="block rounded-md px-3 py-2 font-medium text-primary">
+                      View all {m.label} →
+                    </Link>
+                  )}
+                  {m.label === 'Others' && showBlogInMenu && (
+                    <Link href="/blog" onClick={() => setMobileMenuOpen(false)} className="block rounded-md px-3 py-2 text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+                      Blog
+                    </Link>
+                  )}
+                </div>
+              </details>
+            ))}
+
+            <details className="group" open={isActive('/tools') || isActive('/compare')}>
+              <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-2.5 font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+                Tools &amp; Calculators
+                <ChevronDown className="h-4 w-4 opacity-70 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="pb-2 pl-3">
+                {TOOL_LINKS.map((t) => (
+                  <Link
+                    key={t.href}
+                    href={t.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block rounded-md px-3 py-2 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  >
+                    {t.label}
+                  </Link>
+                ))}
+                <Link href="/tools" onClick={() => setMobileMenuOpen(false)} className="block rounded-md px-3 py-2 font-medium text-primary">
+                  View all tools →
+                </Link>
+              </div>
+            </details>
           </nav>
         </div>
       )}
