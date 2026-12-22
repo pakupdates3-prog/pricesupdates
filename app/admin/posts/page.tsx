@@ -142,6 +142,40 @@ export default function AdminPostsPage() {
     }
   }
 
+  // Bulk publish / move back to draft
+  const [bulkBusy, setBulkBusy] = React.useState(false)
+  const handleBulkStatus = async (status: 'PUBLISHED' | 'DRAFT') => {
+    if (selectedIds.length === 0 || bulkBusy) return
+    const n = selectedIds.length
+    const ok = window.confirm(
+      status === 'PUBLISHED'
+        ? `Publish ${n} selected post(s)? They will appear on the live site.`
+        : `Move ${n} selected post(s) back to Draft? They will disappear from the live site.`
+    )
+    if (!ok) return
+    setBulkBusy(true)
+    try {
+      const res = await fetch('/api/posts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds, status }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || 'Request failed')
+      toast({
+        title: status === 'PUBLISHED' ? 'Published' : 'Moved to Draft',
+        description: `${data.count ?? n} post(s) updated.`,
+        variant: 'success',
+      })
+      setSelectedIds([])
+      fetchPosts()
+    } catch (err: any) {
+      toast({ title: 'Bulk update failed', description: err.message, variant: 'destructive' })
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   // Execute Bulk Delete
   const handleConfirmBulkDelete = async () => {
     if (selectedIds.length === 0) return
@@ -274,11 +308,31 @@ export default function AdminPostsPage() {
               {selectedIds.length} Selected
             </Badge>
             <span className="text-xs text-slate-300 hidden sm:inline">
-              Selected posts can be deleted in batch.
+              Publish, move to Draft, or delete the selected posts.
             </span>
           </div>
 
           <div className="flex items-center space-x-2">
+            <Button
+              size="sm"
+              disabled={bulkBusy}
+              onClick={() => handleBulkStatus('PUBLISHED')}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8"
+            >
+              {bulkBusy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />}
+              Publish Selected ({selectedIds.length})
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={bulkBusy}
+              onClick={() => handleBulkStatus('DRAFT')}
+              className="text-xs h-8 bg-transparent border-slate-600 text-slate-200 hover:bg-slate-800 hover:text-white"
+            >
+              Move to Draft
+            </Button>
+
             <Button
               variant="destructive"
               size="sm"

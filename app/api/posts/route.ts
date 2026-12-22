@@ -216,3 +216,32 @@ export async function DELETE(req: Request) {
   }
 }
 
+
+/** Bulk status change: { ids: string[], status: 'PUBLISHED' | 'DRAFT' } */
+export async function PATCH(req: Request) {
+  const __auth = await requireStaff()
+  if (!__auth.ok) return __auth.response
+
+  try {
+    const { ids, status } = await req.json()
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return NextResponse.json({ error: 'IDs array is required' }, { status: 400 })
+    }
+    if (status !== 'PUBLISHED' && status !== 'DRAFT') {
+      return NextResponse.json({ error: 'Status must be PUBLISHED or DRAFT' }, { status: 400 })
+    }
+    const list: string[] = ids.filter((x: unknown) => typeof x === 'string').slice(0, 500)
+
+    if (status === 'PUBLISHED') {
+      // first publication time is kept if the post was published before
+      const a = await prisma.post.updateMany({ where: { id: { in: list }, publishedAt: null }, data: { status: 'PUBLISHED', publishedAt: new Date() } })
+      const b = await prisma.post.updateMany({ where: { id: { in: list }, publishedAt: { not: null } }, data: { status: 'PUBLISHED' } })
+      return NextResponse.json({ success: true, count: a.count + b.count })
+    }
+    const r = await prisma.post.updateMany({ where: { id: { in: list } }, data: { status: 'DRAFT' } })
+    return NextResponse.json({ success: true, count: r.count })
+  } catch (err: any) {
+    console.error('[API Posts Bulk PATCH] Error:', err)
+    return NextResponse.json({ error: err.message }, { status: 500 })
+  }
+}
