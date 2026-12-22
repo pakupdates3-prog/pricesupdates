@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { BrandGrid } from '@/components/frontend/brand-grid'
+import { iconFor } from '@/components/frontend/category-icons'
 import Image from 'next/image'
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
@@ -353,15 +354,34 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               </p>
             </div>
           ) : (
-            <div className="space-y-2">
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight flex items-center space-x-3">
-                <Folder className="h-8 w-8 text-blue-500" />
-                <span>{categoryName} Prices in {market.name}</span>
-              </h1>
-              <p className="text-sm text-muted-foreground max-w-3xl">
-                {category?.description || `Browse verified market rates, specs, and price comparison guides for ${categoryName} in ${market.name}.`}
-              </p>
-            </div>
+            (() => {
+              const HeroIcon = iconFor(`/categories/${slug}`)
+              const subs = category?.children?.length || 0
+              return (
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-blue-700 to-blue-900 p-6 sm:p-9 text-white shadow-lg">
+                  <div className="pointer-events-none absolute -right-10 -top-12 h-52 w-52 rounded-full bg-white/10" />
+                  <div className="pointer-events-none absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-white/5" />
+                  <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+                    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+                      <HeroIcon className="h-8 w-8" />
+                    </span>
+                    <div className="space-y-2">
+                      <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                        {categoryName} Prices in {market.name}
+                      </h1>
+                      <p className="max-w-3xl text-sm leading-relaxed text-blue-100">
+                        {category?.description || `Browse verified market rates, specs, and price comparison guides for ${categoryName} in ${market.name}.`}
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-1 text-xs font-semibold">
+                        {subs > 0 && <span className="rounded-full bg-white/15 px-3 py-1">{subs} categories</span>}
+                        <span className="rounded-full bg-white/15 px-3 py-1">Updated daily</span>
+                        <span className="rounded-full bg-white/15 px-3 py-1">Prices in {market.currency}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )
+            })()
           )}
 
           {/* ================= SUB-CATEGORIES SECTION (FOR PARENT CATEGORIES) ================= */}
@@ -396,7 +416,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-3 lg:grid-cols-4">
                 {category.children.map((sub) => {
                   const subUrl =
                     category.slug === 'restaurants' && sub.slug.startsWith('restaurants-')
@@ -407,19 +427,24 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       ? `/hostels?country=${encodeURIComponent(sub.name)}`
                       : `/categories/${sub.slug}`
 
+                  const SubIcon = iconFor(subUrl)
+
                   return (
                     <Link
                       key={sub.id}
                       href={subUrl}
-                      className="px-3.5 py-2 rounded-xl border border-border bg-background hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all text-xs font-semibold flex items-center gap-2 group shadow-sm"
+                      className="group flex items-center gap-3 rounded-xl border border-border bg-background p-3 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
                     >
-                      <span>{sub.name}</span>
-                      {sub._count?.posts > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-muted group-hover:bg-primary-foreground/20 group-hover:text-primary-foreground font-mono">
-                          {sub._count.posts}
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-600 group-hover:text-white dark:bg-blue-950/50 dark:text-blue-300">
+                        <SubIcon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-foreground">{sub.name}</span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          {sub._count?.posts > 0 ? `${sub._count.posts} models` : 'Coming soon'}
                         </span>
-                      )}
-                      <ChevronRight className="h-3 w-3 opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 opacity-30 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
                     </Link>
                   )
                 })}

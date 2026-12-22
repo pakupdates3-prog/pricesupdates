@@ -4,12 +4,8 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import {
-  Search, Palette, Menu, X, ChevronDown, ArrowRight, Smartphone, Laptop, Tablet, Tv, Monitor, Camera, Headphones, Headset, Watch,
-  Cpu, HardDrive, MemoryStick, Zap, Gamepad2, Armchair, Refrigerator, WashingMachine, AirVent, Microwave, Fan, GlassWater, Sun,
-  BatteryCharging, PlugZap, Plug, Car, Bike, CircleDot, Utensils, Hotel, BedDouble, Newspaper, Box, Joystick, PcCase, CircuitBoard,
-  Battery, MonitorSmartphone, Scale, Youtube, Facebook, Sparkles, Fuel, Server, type LucideIcon,
-} from 'lucide-react'
+import { Search, Palette, Menu, X, ChevronDown, ArrowRight, Newspaper, Scale, Youtube, Facebook, Sparkles } from 'lucide-react'
+import { iconFor } from '@/components/frontend/category-icons'
 import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import {
@@ -119,18 +115,6 @@ const TOOL_LINKS: NavItem[] = [
   { href: '/tools/youtube-transcript', label: 'YouTube Transcript Generator', desc: 'Get the text of any YouTube video' },
   { href: '/tools/facebook-transcript', label: 'Facebook Transcript Generator', desc: 'Get the text of any Facebook video' },
 ]
-
-const ICONS: Record<string, LucideIcon> = {
-  'mobile-phones': Smartphone, laptops: Laptop, tablets: Tablet, tvs: Tv, monitors: Monitor, cameras: Camera,
-  headphones: Headphones, earbuds: Headset, smartwatches: Watch,
-  gpu: MonitorSmartphone, cpu: Cpu, motherboard: CircuitBoard, ram: MemoryStick, ssd: HardDrive, hdd: Server, psu: PlugZap, 'pc-cases': PcCase,
-  'gaming-pc': Gamepad2, 'gaming-laptop': Laptop, 'gaming-monitor': Monitor, console: Joystick, controller: Gamepad2, 'gaming-chair': Armchair,
-  refrigerator: Refrigerator, 'washing-machine': WashingMachine, 'air-conditioner': AirVent, microwave: Microwave, 'air-cooler': Fan, 'water-dispenser': GlassWater,
-  'solar-panel': Sun, inverter: Zap, generator: Fuel, ups: Plug, battery: BatteryCharging,
-  cars: Car, bikes: Bike, motorcycles: Bike, tyres: CircleDot, 'car-batteries': Battery,
-  restaurants: Utensils, hotels: Hotel, hostels: BedDouble, blog: Newspaper,
-}
-const iconFor = (href: string): LucideIcon => ICONS[href.split('/').filter(Boolean).pop() || ''] || Box
 
 const BLURBS: Record<string, { text: string; cta: string; href: string }> = {
   Electronics: { text: 'Phones, laptops, TVs and more, with verified prices and full specs.', cta: 'All Electronics', href: '/categories/electronics' },
