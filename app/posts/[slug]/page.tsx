@@ -86,6 +86,23 @@ export async function generateMetadata({ params, searchParams }: PostPageProps):
 
   if (!post) return { title: 'Post Not Found | Pricesupdates' }
 
+  // generated "A vs B" comparisons get their own plain title/description (no phone price wording)
+  if (post.content.startsWith('<!--cmp:')) {
+    return {
+      title: post.title,
+      description: post.excerpt || `${post.title} compared side by side.`,
+      robots: { index: post.status === 'PUBLISHED', follow: post.status === 'PUBLISHED' },
+      alternates: { canonical: `/posts/${post.slug}` },
+      openGraph: {
+        title: post.title,
+        description: post.excerpt || undefined,
+        type: 'article',
+        publishedTime: post.publishedAt?.toISOString(),
+        images: post.featuredImage?.url ? [post.featuredImage.url] : [],
+      },
+    }
+  }
+
   const primaryCategorySlug = post.categories[0]?.category?.slug
   const category = detectProductCategory(post.title, primaryCategorySlug)
   const isRestaurant = category === 'restaurants'
@@ -261,6 +278,40 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
       ? cleanModel
       : `${cleanModel} (${market.name})`
   const readingTime = estimateReadingTime(post.content)
+
+  // Generated comparison ("A vs B"): show the comparison itself, not the single-phone price layout
+  if (post.content.startsWith('<!--cmp:')) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background text-foreground">
+        {post.status !== 'PUBLISHED' && (
+          <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-950 dark:text-amber-200 py-2.5 px-4 text-center text-xs font-semibold">
+            DRAFT PREVIEW MODE: this comparison is saved as <strong>{post.status}</strong>.
+          </div>
+        )}
+        <FrontendHeader />
+        <main className="flex-1 py-8 sm:py-12">
+          <div className="container mx-auto max-w-4xl px-4 sm:px-6 space-y-6">
+            <div className="flex items-center space-x-2 text-xs text-muted-foreground flex-wrap">
+              <Link href="/" className="hover:text-foreground">Home</Link>
+              <ChevronRight className="h-3 w-3" />
+              <Link href="/compare" className="hover:text-foreground">Compare</Link>
+              <ChevronRight className="h-3 w-3" />
+              <span className="text-foreground line-clamp-1">{post.title}</span>
+            </div>
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">{post.title}</h1>
+            {post.excerpt && <p className="text-muted-foreground">{post.excerpt}</p>}
+            <article className="prose max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: post.content }} />
+            <CommentsSection postId={post.id} postSlug={post.slug} postTitle={post.title} />
+            <div className="mt-12 pt-6 border-t flex items-center justify-between">
+              <Link href="/compare" className="text-xs text-muted-foreground hover:text-foreground font-medium">← Compare other phones</Link>
+              <div className="text-xs text-muted-foreground">Last updated: {new Date(post.updatedAt).toLocaleDateString()}</div>
+            </div>
+          </div>
+        </main>
+        <FrontendFooter />
+      </div>
+    )
+  }
 
   // Calculate 25+ Worldwide Rates Matrix
   const matrix = buildGlobalPricesMatrix(post.content, cleanModel)
