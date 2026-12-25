@@ -4,8 +4,8 @@ import { getUsableKeys } from '@/lib/research/api-keys'
 
 /**
  * Price sources per country and category: the websites Google shows first for "phone prices in <country>".
- * The list is kept in the settings table (one row per category + country). A new sync replaces the list with a fresh one;
- * sites you removed stay excluded. Prices must come from these real shops/price sites, specs can come from anywhere.
+ * The list is kept in the settings table (one row per category + country). The list is permanent: a sync only adds
+ * websites that are new, and sites you removed stay excluded. Prices must come from these real shops/price sites, specs can come from anywhere.
  */
 export const COUNTRIES: { name: string; code: string; currency: string }[] = [
   { name: 'Pakistan', code: 'pk', currency: 'PKR' }, { name: 'United States', code: 'us', currency: 'USD' },
@@ -109,12 +109,14 @@ export async function syncSources(categoryId: string, code: string, max = 30): P
   const provider = await realProvider()
   const old = await loadList(categoryId, code)
   const excluded = old?.excluded || []
-  let items: PriceSource[] = []
+  // every saved shop stays as it is; Google can only add new ones after them
+  let items: PriceSource[] = old?.items || []
+  const cap = Math.min(100, items.length + max)
   const queries = cat.queries(country.name)
   for (const q of queries) {
     const res = await provider.search(q, { country: code, maxResults: Math.min(40, max + 10) })
-    items = pickSources(res, excluded, max, items)
-    if (items.length >= max) break
+    items = pickSources(res, excluded, cap, items)
+    if (items.length >= cap) break
   }
   if (items.length === 0) throw new Error('Google returned no usable websites for this country. Try again later.')
   const list: PriceSourceList = { category: categoryId, country: country.name, code, syncedAt: new Date().toISOString(), query: queries[0], items, excluded }

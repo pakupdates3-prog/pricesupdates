@@ -44,6 +44,8 @@ export function ShopPricesPanel() {
   const [brands, setBrands] = React.useState<{ name: string; posts: number }[]>([])
   const [pick, setPick] = React.useState<string[]>([])
   const [selected, setSelected] = React.useState<string[]>([])
+  // ticked shops: only these are fetched. Remembered in this browser for each category + country.
+  const [pickedShops, setPickedShops] = React.useState<string[]>([])
   const stop = React.useRef(false)
   const addLog = (m: string) => setLog((p) => [m, ...p.slice(0, 150)])
 
@@ -67,6 +69,17 @@ export function ShopPricesPanel() {
   }, [code, category])
   React.useEffect(() => { load(); setRows([]); setLog([]); setSelected([]) }, [load])
 
+  const pickKey = `shop-pick:${category}:${code}`
+  React.useEffect(() => {
+    try { setPickedShops(JSON.parse(localStorage.getItem(pickKey) || '[]')) } catch { setPickedShops([]) }
+  }, [pickKey])
+  const pickShops = (hosts: string[]) => {
+    setPickedShops(hosts)
+    try { localStorage.setItem(pickKey, JSON.stringify(hosts)) } catch { /* private window */ }
+  }
+  const picked = shops.filter((s) => pickedShops.includes(s.host))
+  const targets = picked.length ? picked : shops
+
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     const r = await call('POST', '/api/admin/shop-prices', { action, country: code, category, ...extra })
     if (!r.ok) { toast({ title: 'Could not do that', description: r.d.error, variant: 'destructive' }); return false }
@@ -89,7 +102,7 @@ export function ShopPricesPanel() {
 
   const fetchAll = async () => {
     setBusy('all'); stop.current = false
-    for (const s of shops) {
+    for (const s of targets) {
       if (stop.current) break
       const goOn = await fetchShop(s)
       if (!goOn) { addLog('⛔ A shop is paused by its limit. Stopped on purpose.'); break }
@@ -172,15 +185,32 @@ export function ShopPricesPanel() {
           <div className="flex flex-wrap items-center gap-2">
             <Input className="h-8 w-80" placeholder="Shop's mobile list link (https://…)" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} />
             <Button size="sm" variant="outline" disabled={!/^https?:\/\//i.test(newUrl.trim()) || !!busy} onClick={async () => { if (await act('addsource', { url: newUrl })) setNewUrl('') }}>Add shop</Button>
-            <Button size="sm" variant="outline" disabled={!!busy} onClick={async () => { setBusy('sync'); if (await act('sync')) toast({ title: 'Shops synced from Google' }); setBusy('') }}>
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={async () => { setBusy('sync'); const before = shops.length; const r = await call('POST', '/api/admin/shop-prices', { action: 'sync', country: code, category }); if (r.ok) { const items = r.d.list?.items || []; setShops(items); toast({ title: items.length > before ? `${items.length - before} new shops added` : 'No new shops found', description: 'Your saved shops were kept.' }) } else toast({ title: 'Could not do that', description: r.d.error, variant: 'destructive' }); setBusy('') }}>
               {busy === 'sync' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="mr-1 h-4 w-4" />} Sync shops from Google
             </Button>
           </div>
+          {shops.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={picked.length === shops.length} disabled={!!busy} onChange={() => pickShops(picked.length === shops.length ? [] : shops.map((s) => s.host))} /> Select all shops
+              </label>
+              <span className="text-xs text-muted-foreground">{picked.length ? `${picked.length} ticked: only these are fetched` : 'None ticked = all shops are fetched'}</span>
+              {picked.length > 0 && (
+                <Button size="sm" variant="ghost" className="text-destructive" disabled={!!busy} onClick={async () => {
+                  if (!window.confirm(`Remove ${picked.length} ticked shop(s) from this list?`)) return
+                  setBusy('remove')
+                  for (const s of picked) if (!(await act('removesource', { host: s.host }))) break
+                  pickShops([]); setBusy('')
+                }}>Remove ticked</Button>
+              )}
+            </div>
+          )}
           {shops.length === 0 ? <div className="text-muted-foreground">No shops yet. Add a shop's mobile list link, or sync from Google.</div> : (
             <table className="w-full text-sm">
               <tbody>
                 {shops.map((s) => (
                   <tr key={s.host} className="border-t">
+                    <td className="w-8 p-1.5"><input type="checkbox" aria-label={`Fetch ${s.host}`} checked={pickedShops.includes(s.host)} disabled={!!busy} onChange={() => pickShops(pickedShops.includes(s.host) ? pickedShops.filter((h) => h !== s.host) : [...pickedShops, s.host])} /></td>
                     <td className="p-1.5 font-medium">{s.host}</td>
                     <td className="p-1.5 text-xs"><a className="text-blue-600 hover:underline" href={s.url} target="_blank" rel="noreferrer noopener">{s.title || s.url}</a></td>
                     <td className="p-1.5 text-right whitespace-nowrap">
@@ -196,7 +226,7 @@ export function ShopPricesPanel() {
 
         <div className="flex items-center gap-2">
           <Button disabled={!!busy || shops.length === 0} onClick={fetchAll}>
-            {busy === 'all' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}{preview ? `Fetch prices (preview) for ${countryName}` : `Fetch and save prices for ${countryName}`}{pick.length ? ` (${pick.length} brand${pick.length > 1 ? 's' : ''})` : ''}
+            {busy === 'all' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}{preview ? `Fetch prices (preview) for ${countryName}` : `Fetch and save prices for ${countryName}`}{picked.length ? ` from ${picked.length} ticked shop${picked.length > 1 ? 's' : ''}` : ''}{pick.length ? ` (${pick.length} brand${pick.length > 1 ? 's' : ''})` : ''}
           </Button>
           {busy === 'all' && <Button variant="outline" onClick={() => { stop.current = true }}>Stop</Button>}
         </div>
