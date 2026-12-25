@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/use-toast'
 
 interface Country { code: string; name: string; currency: string; flag?: string }
 interface Shop { host: string; url: string; title: string; position: number }
-interface Matched { title: string; slug: string; price: number; previous?: number; status: string; shopName: string }
+interface Matched { title: string; slug: string; price: number; previous?: number; status: string; shopName: string; url?: string; saved?: boolean }
 
 async function call(method: 'GET' | 'POST', url: string, body?: unknown) {
   try {
@@ -43,6 +43,7 @@ export function ShopPricesPanel() {
   const [cats, setCats] = React.useState<{ id: string; label: string; scope: string; countries: string[] | null }[]>([])
   const [brands, setBrands] = React.useState<{ name: string; posts: number }[]>([])
   const [pick, setPick] = React.useState<string[]>([])
+  const [selected, setSelected] = React.useState<string[]>([])
   const stop = React.useRef(false)
   const addLog = (m: string) => setLog((p) => [m, ...p.slice(0, 150)])
 
@@ -64,7 +65,7 @@ export function ShopPricesPanel() {
     const r = await call('GET', `/api/admin/shop-prices?country=${code}&category=${category}`)
     if (r.ok) { setShops(r.d.list?.items || []); setCurrency(r.d.currency || '') }
   }, [code, category])
-  React.useEffect(() => { load(); setRows([]); setLog([]) }, [load])
+  React.useEffect(() => { load(); setRows([]); setLog([]); setSelected([]) }, [load])
 
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     const r = await call('POST', '/api/admin/shop-prices', { action, country: code, category, ...extra })
@@ -81,6 +82,7 @@ export function ShopPricesPanel() {
     if (!d.products) { addLog(`✗ ${s.host}: ${d.message || 'no products with prices found'}`); return true }
     const m = (d.matched || []) as Matched[]
     addLog(`✓ ${s.host}: ${d.products} products read (${d.pages} page${d.pages === 1 ? '' : 's'}), ${m.length} are on your site, ${d.unmatched} are not${d.message ? ' · ' + d.message : ''}`)
+    setSelected((p) => p.filter((k) => !k.endsWith('|' + s.host)))
     setRows((p) => [...m.map((x) => ({ ...x, host: s.host })), ...p.filter((x) => x.host !== s.host)])
     return !/paused/i.test(d.message || '')
   }
@@ -94,6 +96,27 @@ export function ShopPricesPanel() {
     }
     setBusy('')
     toast({ title: preview ? 'Preview finished' : 'Prices saved', description: preview ? 'Nothing was saved. Untick "Preview only" to save.' : 'Posts now show these shop prices to visitors of this country.' })
+  }
+
+  const rowKey = (r: { slug: string; host: string }) => r.slug + '|' + r.host
+  const allSelected = rows.length > 0 && rows.every((r) => selected.includes(rowKey(r)))
+
+  /** save the prices of the ticked rows, 50 at a time */
+  const applySelected = async () => {
+    const chosen = rows.filter((r) => selected.includes(rowKey(r)))
+    setBusy('apply'); stop.current = false
+    let saved = 0, skipped = 0
+    for (let i = 0; i < chosen.length && !stop.current; i += 50) {
+      const r = await call('POST', '/api/admin/shop-prices', { action: 'apply', country: code, category, items: chosen.slice(i, i + 50) })
+      if (!r.ok) { toast({ title: 'Could not save the prices', description: r.d.error, variant: 'destructive' }); break }
+      const done = new Map<string, string>((r.d.results || []).map((x: { slug: string; host: string; status: string }) => [rowKey(x), x.status]))
+      for (const st of done.values()) st === 'saved' ? saved++ : skipped++
+      setRows((p) => p.map((x) => done.has(rowKey(x)) ? { ...x, status: done.get(rowKey(x))!, saved: true } : x))
+      setSelected((p) => p.filter((k) => !done.has(k)))
+      addLog(`✓ Saved ${saved} of ${chosen.length} selected prices${skipped ? `, ${skipped} skipped` : ''}`)
+    }
+    setBusy('')
+    toast({ title: `${saved} prices saved`, description: skipped ? `${skipped} skipped, see the Result column.` : 'Posts now show these prices to visitors of this country.' })
   }
 
   const catLabel = cats.find((c) => c.id === category)?.label || 'Mobile Phones'
@@ -181,17 +204,30 @@ export function ShopPricesPanel() {
         {log.length > 0 && <div className="max-h-40 overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs space-y-0.5">{log.map((l, i) => <div key={i}>{l}</div>)}</div>}
 
         {rows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex items-center gap-1.5 font-medium">
+              <input type="checkbox" checked={allSelected} disabled={!!busy} onChange={() => setSelected(allSelected ? [] : rows.map(rowKey))} /> Select all ({rows.length})
+            </label>
+            <Button disabled={!!busy || selected.length === 0} onClick={applySelected}>
+              {busy === 'apply' ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}Set price for selected ({selected.length})
+            </Button>
+            {busy === 'apply' && <Button variant="outline" onClick={() => { stop.current = true }}>Stop</Button>}
+          </div>
+        )}
+
+        {rows.length > 0 && (
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-xs"><tr><th className="p-2">Phone on your site</th><th className="p-2">Shop price ({currency})</th><th className="p-2">Before</th><th className="p-2">Shop</th><th className="p-2">Result</th></tr></thead>
+              <thead className="bg-muted/50 text-left text-xs"><tr><th className="w-8 p-2"><input type="checkbox" aria-label="Select all" checked={allSelected} disabled={!!busy} onChange={() => setSelected(allSelected ? [] : rows.map(rowKey))} /></th><th className="p-2">Phone on your site</th><th className="p-2">Shop price ({currency})</th><th className="p-2">Before</th><th className="p-2">Shop</th><th className="p-2">Result</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={r.slug + r.host + i} className="border-t">
+                    <td className="p-2"><input type="checkbox" aria-label={`Select ${r.title}`} checked={selected.includes(rowKey(r))} disabled={!!busy} onChange={() => setSelected((p) => p.includes(rowKey(r)) ? p.filter((k) => k !== rowKey(r)) : [...p, rowKey(r)])} /></td>
                     <td className="p-2"><a className="hover:underline" href={`/posts/${r.slug}?preview=true`} target="_blank" rel="noreferrer noopener">{r.title}</a><div className="text-xs text-muted-foreground">{r.shopName}</div></td>
                     <td className="p-2 font-medium">{money(r.price, currency || 'USD')}</td>
                     <td className="p-2 text-muted-foreground">{r.previous !== undefined ? money(r.previous, currency || 'USD') : '-'}</td>
                     <td className="p-2 text-xs">{r.host}</td>
-                    <td className="p-2"><Badge variant={r.status === 'unchanged' ? 'secondary' : r.status.startsWith('skipped') ? 'destructive' : 'outline'}>{preview && r.status !== 'unchanged' ? 'would be ' + r.status : r.status}</Badge></td>
+                    <td className="p-2"><Badge variant={r.status === 'unchanged' ? 'secondary' : r.status.startsWith('skipped') ? 'destructive' : 'outline'}>{preview && !r.saved && r.status !== 'unchanged' ? 'would be ' + r.status : r.status}</Badge></td>
                   </tr>
                 ))}
               </tbody>

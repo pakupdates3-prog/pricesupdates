@@ -5,7 +5,7 @@ import { COUNTRIES, CATEGORIES, allowedCountries, loadList, syncSources, removeS
 import { politeGet, SourceBlocked } from '@/lib/multisource/http'
 import { extractShopProducts, type ShopItem } from '@/lib/shop-prices/parse'
 import { shopKey, postKeys, sameModel } from '@/lib/shop-prices/match'
-import { getShopPricesMany, upsertShopPrice } from '@/lib/shop-prices/store'
+import { getShopPrices, getShopPricesMany, upsertShopPrice } from '@/lib/shop-prices/store'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -96,6 +96,29 @@ export async function POST(req: Request) {
     if (body.action === 'addsource') return NextResponse.json({ ok: true, list: await addManualSource(CATEGORY, code, String(body.url || '')) })
     if (body.action === 'removesource') return NextResponse.json({ ok: true, list: await removeSource(CATEGORY, code, String(body.host || '')) })
 
+    // ── save the rows ticked in the preview table (the shop is not read again) ──
+    if (body.action === 'apply') {
+      const list = await loadList(CATEGORY, code)
+      const hosts = new Set((list?.items || []).map((i) => i.host))
+      const rows: any[] = Array.isArray(body.items) ? body.items.slice(0, 100) : []
+      const currency = await currencyOf(code)
+      const found = await prisma.post.findMany({ where: { AND: [postsWhere(CATEGORY), { slug: { in: rows.map((r) => String(r.slug)) } }] }, select: { id: true, slug: true } })
+      const idOf = new Map(found.map((p) => [p.slug, p.id]))
+      const at = new Date().toISOString()
+      const results: { slug: string; host: string; status: string }[] = []
+      for (const r of rows) {
+        const slug = String(r.slug)
+        const host = String(r.host)
+        const postId = idOf.get(slug)
+        const amount = Number(r.price)
+        if (!postId || !hosts.has(host) || !Number.isFinite(amount) || amount <= 0) { results.push({ slug, host, status: 'skipped (not found)' }); continue }
+        // read again for every row: two shops can have the same phone
+        const res = await upsertShopPrice(postId, code, currency, { host, name: String(r.shopName || ''), amount, url: String(r.url || ''), at }, await getShopPrices(postId))
+        results.push({ slug, host, status: res.status === 'suspicious' ? 'skipped (suspicious jump)' : 'saved' })
+      }
+      return NextResponse.json({ ok: true, results })
+    }
+
     // ── read ONE shop: its product list pages, match the models with your posts, save the current prices ──
     if (body.action === 'fetch') {
       const list = await loadList(CATEGORY, code)
@@ -151,7 +174,7 @@ export async function POST(req: Request) {
       // 4. save (unless this is only a preview)
       const existing = await getShopPricesMany([...best.keys()])
       const at = new Date().toISOString()
-      const matched: { title: string; slug: string; price: number; previous?: number; status: string; shopName: string }[] = []
+      const matched: { title: string; slug: string; price: number; previous?: number; status: string; shopName: string; url: string }[] = []
       for (const [postId, { post, item }] of best) {
         const prev = existing.get(postId)?.countries?.[code.toUpperCase()]?.amount
         let status = prev === undefined ? 'new' : prev === item.amount ? 'unchanged' : 'changed'
@@ -159,7 +182,7 @@ export async function POST(req: Request) {
           const r = await upsertShopPrice(postId, code, currency, { host: src.host, name: item.name, amount: item.amount, url: item.url, at }, existing.get(postId))
           status = r.status === 'suspicious' ? 'skipped (suspicious jump)' : status
         }
-        matched.push({ title: post.title, slug: post.slug, price: item.amount, previous: prev, status, shopName: item.name })
+        matched.push({ title: post.title, slug: post.slug, price: item.amount, previous: prev, status, shopName: item.name, url: item.url })
       }
       return NextResponse.json({
         ok: true, host: src.host, currency, pages: read, products: items.length, via, dryRun,
