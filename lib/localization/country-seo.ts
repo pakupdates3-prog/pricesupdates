@@ -36,10 +36,29 @@ export function getCountryMetadata(countryCodeOrSlug: string, opts?: { canonical
   const cur = country.currency
   const codeLower = country.code.toLowerCase()
 
-  const title = `Daily Updated Mobile Price in ${cName} (${cur})`
-  const description = `${appName} – Daily Updated Mobile Price in ${cName} – Find Latest Prices of iPhone, Samsung, Xiaomi, Oppo, Vivo, Realme, Infinix, Tecno and others.`
+  const isUs = country.code === 'US'
+  const title = isUs
+    ? 'Mobile Phone Price in USA (USD) — Updated Daily'
+    : `Daily Updated Mobile Price in ${cName} (${cur})`
+  const description = isUs
+    ? 'Mobile phone price in USA, updated daily: smart phone and Android phone prices including 5G, unlocked and Samsung models, with full specifications.'
+    : `${appName} – Daily Updated Mobile Price in ${cName} – Find Latest Prices of iPhone, Samsung, Xiaomi, Oppo, Vivo, Realme, Infinix, Tecno and others.`
 
-  const keywords = [
+  const usKeywords = [
+    'mobile phone price in usa',
+    'android phone price in usa',
+    'smart phone price in usa',
+    'android phone cost in usa',
+    '5g android phone price in usa',
+    'samsung android phone price in usa',
+    'best android phone price in usa',
+    'unlocked android phone price in usa',
+    'android oppo phone price in usa',
+    'android 5g oppo phone price in usa',
+    'android 4g oppo phone price in usa',
+  ]
+
+  const keywords = isUs ? usKeywords : [
     `iPhone price in ${cName}`,
     `Samsung mobile price in ${cName}`,
     `Oppo mobile price in ${cName}`,

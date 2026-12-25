@@ -82,6 +82,9 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
   const isEs = market.language === 'es'
   const isDe = market.language === 'de'
   const isFr = market.language === 'fr'
+  // Search wording for the US market is "USA"; every other market keeps its own name
+  const isUs = market.code === 'US'
+  const placeName = isUs ? 'USA' : market.name
 
   const heroSubtitle = isEs
     ? `Precios de mercado verificados en España en ${market.currency} (${market.currencySymbol}), especificaciones completas y comparativa frente a más de 65 países.`
@@ -89,7 +92,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
     ? `Geprüfte Marktpreise für Deutschland in ${market.currency} (${market.currencySymbol}), technische Daten und weltweiter Vergleich über 65 Länder.`
     : isFr
     ? `Prix réels vérifiés en France en ${market.currency} (${market.currencySymbol}), fiches techniques et analyse comparative dans plus de 65 pays.`
-    : `Verified actual retail rates in ${market.name} (${market.currency === market.currencySymbol ? market.currency : `${market.currency} ${market.currencySymbol}`}), technical specifications, and live benchmarks across 65 global markets.`
+    : `Verified actual retail rates in ${placeName} (${market.currency === market.currencySymbol ? market.currency : `${market.currency} ${market.currencySymbol}`}), technical specifications, and live benchmarks across 65 global markets.`
 
   const heroPlaceholder = isEs
     ? `Buscar Samsung Galaxy S25, móviles por precio en España...`
@@ -97,7 +100,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
     ? `Samsung Galaxy S25 suchen, Handy-Preise in Deutschland...`
     : isFr
     ? `Rechercher Samsung Galaxy S25, prix des mobiles en France...`
-    : `Search Samsung Galaxy S25, iPhone 16 price in ${market.name}...`
+    : `Search Samsung Galaxy S25, iPhone 16 price in ${placeName}...`
 
   const countryQuery = `?country=${countryCode.toLowerCase()}`
   const postHref = (p: HomePost) => `/posts/${p.slug}${countryQuery}`
@@ -125,7 +128,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
                   ? `Echtzeit-Preisvergleich — ${market.name} (${market.currency})`
                   : isFr
                   ? `Observatoire des Prix en Temps Réel — ${market.name} (${market.currency})`
-                  : `Real-Time Market Rate Intelligence — ${market.name} (${market.currency})`}
+                  : `Real-Time Market Rate Intelligence — ${placeName} (${market.currency})`}
               </span>
             </div>
 
@@ -136,6 +139,8 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
                 ? `Preisvergleich für ${market.name}`
                 : isFr
                 ? `Indice des Prix en ${market.name}`
+                : isUs
+                ? 'Mobile Phone Price in USA'
                 : `Daily Updated Product Prices in ${market.name}`}
             </h1>
 
@@ -171,7 +176,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
               <div>
                 <h2 className="text-2xl font-bold tracking-tight">Browse Categories</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Explore price updates by product category in {market.name}
+                  Explore price updates by product category in {placeName}
                 </p>
               </div>
               <Link
@@ -219,6 +224,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
           <div className="container mx-auto max-w-7xl px-4 sm:px-6">
             <div className="mb-6">
               <h2 className="text-2xl font-bold tracking-tight">Latest Mobile Phones</h2>
+              {isUs && <p className="text-sm font-semibold text-primary mt-0.5">Mobile Prices in USA</p>}
               <p className="text-xs text-muted-foreground mt-0.5">
                 Fresh specifications and prices from every category.
               </p>

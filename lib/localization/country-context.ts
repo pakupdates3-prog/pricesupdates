@@ -74,19 +74,19 @@ export const MARKETS: Record<string, MarketConfig> = {
       { label: 'Above $800 (Premium Flagships)', slug: 'flagship-800', min: 800, max: 99999 },
     ],
     labels: {
-      mobileTitle: 'Mobile Phone Price in United States',
+      mobileTitle: 'Mobile Phone Price in USA',
       mobileSubtitle: 'US Carrier Unlocked & Retail Smartphone Price Index',
       searchByPrice: 'Search Mobile By Prices',
       searchByRam: 'Search Mobile by RAM',
-      topBrands: 'Top Smartphone Brands in United States',
+      topBrands: 'Popular Mobile Brands in USA',
       browseBrands: 'Browse by Popular Brands:',
       verifiedSpecs: 'Verified Specs',
       allBrands: 'All Brands',
       clearAll: 'Clear All',
-      showing: 'Showing available devices in United States',
+      showing: 'Showing available devices in USA',
       updatedDaily: 'Updated Daily',
       editorialPara1:
-        'When looking for a mobile phone in United States, the price depends on many things. Brands like Apple, Samsung, and Google have different costs some are affordable, while others are premium. Flagship phones with titanium build and advanced cameras cost more, while unlocked mid range models offer great value for money.',
+        'The mobile phone price in USA depends on the brand, storage and whether the phone is unlocked or sold through a carrier. A Samsung Android phone price in USA can range from a budget model to a premium flagship, while a 5G Android phone usually costs more than an older 4G one. Unlocked Android phones in the mid range often give the best value for money.',
       editorialPara2:
         'Major retailers and carrier deals often provide trade-in credits and installment plans. Buying factory unlocked devices gives you the flexibility to switch networks without overspending on retail MSRP.',
       worldwideBenchmark:
