@@ -354,7 +354,7 @@ export default function AdminUsersPage() {
           userIds: picked.map((u) => u.id),
           mode,
           count: Number(assignCount),
-          perDay: Number(perDay),
+          perDay,
           startAt: startAt ? new Date(startAt).toISOString() : undefined,
           onlyWithImage,
           uneven,
@@ -515,7 +515,7 @@ export default function AdminUsersPage() {
               </Button>
               <label className="ml-4 flex items-center gap-1">
                 Per day
-                <input type="number" min={1} max={200} value={perDay} onChange={(e) => setPerDay(e.target.value)} className="h-9 w-16 rounded-md border border-input bg-background px-2" />
+                <input type="text" inputMode="numeric" placeholder="50,100,200" title="One number, or a different number for each day: 50,100,200" value={perDay} onChange={(e) => setPerDay(e.target.value.replace(/[^0-9, ]/g, ''))} className="h-9 w-28 rounded-md border border-input bg-background px-2" />
               </label>
               <label className="flex items-center gap-1">
                 Start

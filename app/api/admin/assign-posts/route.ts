@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { requireAdmin } from '@/lib/require-admin'
 import { startPostScheduler } from '@/lib/posts/scheduler'
+import { planSchedule } from '@/lib/posts/plan'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +18,12 @@ export async function POST(req: Request) {
     const body = await req.json()
     const userIds: string[] = Array.isArray(body.userIds) ? body.userIds : []
     const count = Math.min(500, Math.max(1, Math.floor(Number(body.count) || 0)))
-    const perDay = Math.min(200, Math.max(1, Math.floor(Number(body.perDay) || 20)))
+    // one number, or a cycle such as "50,100,200" (a different quantity each day)
+    const perDay = String(body.perDay ?? '')
+      .split(',')
+      .map((x) => Math.min(200, Math.floor(Number(x))))
+      .filter((x) => x >= 1)
+    if (!perDay.length) perDay.push(20)
     const schedule = body.mode === 'schedule'
 
     const users = await prisma.user.findMany({
@@ -44,27 +50,16 @@ export async function POST(req: Request) {
     })
     if (!posts.length) return NextResponse.json({ error: 'No unassigned drafts match.' }, { status: 400 })
 
+    let days = 0
     if (schedule) {
-      const gap = Math.floor((24 * 60 * 60 * 1000) / perDay)
-      // Which account gets post i: in turn, or in random shares that are drawn again for every day
-      let shares: number[] = []
-      const ownerOf = posts.map((_, i) => {
-        if (!body.uneven) return users[i % users.length].id
-        if (i % perDay === 0) shares = users.map(() => 0.2 + Math.random())
-        let r = Math.random() * shares.reduce((a, b) => a + b, 0)
-        const n = shares.findIndex((s) => (r -= s) <= 0)
-        return users[n < 0 ? users.length - 1 : n].id
-      })
+      const plan = planSchedule(posts.length, perDay, users.map((u) => u.id), start, Boolean(body.uneven))
+      days = plan.days
       for (let i = 0; i < posts.length; i += 25) {
         await prisma.$transaction(
           posts.slice(i, i + 25).map((p, j) =>
             prisma.post.update({
               where: { id: p.id },
-              data: {
-                authorId: ownerOf[i + j],
-                status: 'SCHEDULED',
-                scheduledAt: new Date(start.getTime() + (i + j) * gap),
-              },
+              data: { authorId: plan.slots[i + j].userId, status: 'SCHEDULED', scheduledAt: plan.slots[i + j].at },
             })
           )
         )
@@ -84,7 +79,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       posts: posts.length,
       accounts: Math.min(users.length, posts.length),
-      days: schedule ? Math.ceil(posts.length / perDay) : 0,
+      days,
     })
   } catch (err: any) {
     console.error('[assign-posts]', err)

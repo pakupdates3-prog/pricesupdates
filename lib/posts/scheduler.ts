@@ -6,7 +6,7 @@ export async function publishDuePosts() {
     where: { status: 'SCHEDULED', scheduledAt: { lte: new Date() } },
     select: { id: true, scheduledAt: true },
     orderBy: { scheduledAt: 'asc' },
-    take: 50,
+    take: 2, // after the PC was off, the backlog goes out gradually instead of all at once
   })
   for (const p of due) {
     await prisma.post.update({ where: { id: p.id }, data: { status: 'PUBLISHED', publishedAt: new Date() } })
@@ -16,13 +16,13 @@ export async function publishDuePosts() {
 
 const g = globalThis as unknown as { postScheduler?: ReturnType<typeof setInterval> }
 
-/** One timer per server process; checks every 5 minutes. */
+/** One timer per server process; checks every minute. */
 export function startPostScheduler() {
   if (g.postScheduler) return
   const tick = () => {
     publishDuePosts().catch((err) => console.error('[scheduler]', err.message))
   }
-  g.postScheduler = setInterval(tick, 5 * 60 * 1000)
+  g.postScheduler = setInterval(tick, 60 * 1000)
   g.postScheduler.unref?.()
   tick()
 }
