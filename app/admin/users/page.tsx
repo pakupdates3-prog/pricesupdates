@@ -118,6 +118,19 @@ export default function AdminUsersPage() {
     setTransferToId('')
   }, [userToDelete])
 
+  // Bulk edit (administrators are left out, so you cannot lock yourself out)
+  const [selected, setSelected] = React.useState<string[]>([])
+  const [bulkRole, setBulkRole] = React.useState('')
+  const [bulkPassword, setBulkPassword] = React.useState('')
+  const [bulkBusy, setBulkBusy] = React.useState(false)
+
+  // Give drafts to the selected accounts, now or on a schedule
+  const [assignCount, setAssignCount] = React.useState('100')
+  const [perDay, setPerDay] = React.useState('20')
+  const [startAt, setStartAt] = React.useState('')
+  const [onlyWithImage, setOnlyWithImage] = React.useState(true)
+  const [uneven, setUneven] = React.useState(true)
+
   // Fetch Users
   const fetchUsers = React.useCallback(async () => {
     setLoading(true)
@@ -289,6 +302,80 @@ export default function AdminUsersPage() {
     )
   })
 
+  const selectable = filteredUsers.filter((u) => u.role !== 'ADMIN' && u.role !== 'SUPER_ADMIN')
+  const picked = selectable.filter((u) => selected.includes(u.id))
+  const allPicked = selectable.length > 0 && picked.length === selectable.length
+
+  const runBulk = async (label: string, init: RequestInit) => {
+    setBulkBusy(true)
+    let done = 0
+    const failed: string[] = []
+    for (const u of picked) {
+      try {
+        const res = await fetch(`/api/users/${u.id}`, { headers: { 'Content-Type': 'application/json' }, ...init })
+        if (res.ok) done++
+        else {
+          const data = await res.json().catch(() => ({}))
+          failed.push(`${u.name}: ${data.code === 'HAS_CONTENT' ? 'has posts, remove it one by one' : data.error || res.status}`)
+        }
+      } catch (err: any) {
+        failed.push(`${u.name}: ${err.message}`)
+      }
+    }
+    toast({
+      title: `${label}: ${done} of ${picked.length} done`,
+      description: failed.slice(0, 3).join(' | ') || undefined,
+      variant: failed.length ? 'destructive' : 'success',
+    })
+    setSelected([])
+    setBulkPassword('')
+    setBulkRole('')
+    setBulkBusy(false)
+    fetchUsers()
+  }
+
+  const bulkUpdate = (label: string, body: Record<string, unknown>) =>
+    runBulk(label, { method: 'PUT', body: JSON.stringify(body) })
+
+  const bulkRemove = () => {
+    if (!window.confirm(`Permanently delete ${picked.length} account(s)? Accounts that own posts are kept. This cannot be undone.`)) return
+    runBulk('Remove', { method: 'DELETE', body: '{}' })
+  }
+
+  const assignPosts = async (mode: 'assign' | 'schedule') => {
+    const what = mode === 'schedule' ? `schedule up to ${assignCount} drafts (${perDay} a day)` : `give up to ${assignCount} drafts`
+    if (!window.confirm(`Do you want to ${what} to ${picked.length} account(s)?`)) return
+    setBulkBusy(true)
+    try {
+      const res = await fetch('/api/admin/assign-posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userIds: picked.map((u) => u.id),
+          mode,
+          count: Number(assignCount),
+          perDay: Number(perDay),
+          startAt: startAt ? new Date(startAt).toISOString() : undefined,
+          onlyWithImage,
+          uneven,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed')
+      toast({
+        title: mode === 'schedule' ? 'Posts scheduled' : 'Posts assigned',
+        description: `${data.posts} posts, ${data.accounts} account(s)${data.days ? `, over ${data.days} day(s)` : ''}`,
+        variant: 'success',
+      })
+      setSelected([])
+      fetchUsers()
+    } catch (err: any) {
+      toast({ title: 'Not done', description: err.message, variant: 'destructive' })
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   const getRoleBadge = (role: string) => {
     switch (role) {
       case 'SUPER_ADMIN':
@@ -367,6 +454,82 @@ export default function AdminUsersPage() {
         </CardHeader>
 
         <CardContent className="p-0">
+          {picked.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-y bg-blue-500/5 px-4 py-3">
+              <span className="text-xs font-semibold">{picked.length} selected</span>
+              <Button size="sm" variant="outline" className="text-xs" disabled={bulkBusy} onClick={() => bulkUpdate('Activate', { isActive: true })}>
+                Activate
+              </Button>
+              <Button size="sm" variant="outline" className="text-xs" disabled={bulkBusy} onClick={() => bulkUpdate('Deactivate', { isActive: false })}>
+                Deactivate
+              </Button>
+
+              <select
+                value={bulkRole}
+                onChange={(e) => setBulkRole(e.target.value)}
+                disabled={bulkBusy}
+                aria-label="New role for selected accounts"
+                className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+              >
+                <option value="">Change role to…</option>
+                <option value="EDITOR">Moderator / Editor</option>
+                <option value="AUTHOR">Content Creator</option>
+                <option value="VIEWER">Viewer</option>
+              </select>
+              <Button size="sm" variant="outline" className="text-xs" disabled={bulkBusy || !bulkRole} onClick={() => bulkUpdate('Change role', { role: bulkRole })}>
+                Apply role
+              </Button>
+
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={bulkPassword}
+                onChange={(e) => setBulkPassword(e.target.value)}
+                disabled={bulkBusy}
+                placeholder="New password (min 8)"
+                className="h-9 w-48 rounded-md border border-input bg-background px-3 text-xs"
+              />
+              <Button size="sm" variant="outline" className="text-xs" disabled={bulkBusy || bulkPassword.trim().length < 8} onClick={() => bulkUpdate('Set password', { password: bulkPassword })}>
+                Set password
+              </Button>
+
+              <Button size="sm" variant="destructive" className="ml-auto text-xs" disabled={bulkBusy} onClick={bulkRemove}>
+                {bulkBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Remove'}
+              </Button>
+            </div>
+          )}
+
+          {picked.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3 text-xs">
+              <span className="font-semibold">Posts</span>
+              <label className="flex items-center gap-1">
+                Drafts
+                <input type="number" min={1} max={500} value={assignCount} onChange={(e) => setAssignCount(e.target.value)} className="h-9 w-20 rounded-md border border-input bg-background px-2" />
+              </label>
+              <label className="flex items-center gap-1">
+                <input type="checkbox" checked={onlyWithImage} onChange={(e) => setOnlyWithImage(e.target.checked)} />
+                Only with image
+              </label>
+              <Button size="sm" variant="outline" className="text-xs" disabled={bulkBusy} onClick={() => assignPosts('assign')}>
+                Assign
+              </Button>
+              <label className="ml-4 flex items-center gap-1">
+                Per day
+                <input type="number" min={1} max={200} value={perDay} onChange={(e) => setPerDay(e.target.value)} className="h-9 w-16 rounded-md border border-input bg-background px-2" />
+              </label>
+              <label className="flex items-center gap-1">
+                Start
+                <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2" />
+              </label>
+              <label className="flex items-center gap-1" title="Each account gets a different number of posts each day">
+                <input type="checkbox" checked={uneven} onChange={(e) => setUneven(e.target.checked)} />
+                Uneven split
+              </label>
+              <Button size="sm" className="bg-blue-600 text-xs text-white hover:bg-blue-500" disabled={bulkBusy} onClick={() => assignPosts('schedule')}>
+                Assign & schedule
+              </Button>
+            </div>
+          )}
           {loading ? (
             <div className="py-16 text-center">
               <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary mb-3" />
@@ -386,6 +549,15 @@ export default function AdminUsersPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/30">
+                  <TableHead className="w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all accounts"
+                      checked={allPicked}
+                      disabled={bulkBusy || selectable.length === 0}
+                      onChange={() => setSelected(allPicked ? [] : selectable.map((u) => u.id))}
+                    />
+                  </TableHead>
                   <TableHead className="w-[28%]">User & Email</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Posts Authored</TableHead>
@@ -408,6 +580,20 @@ export default function AdminUsersPage() {
 
                   return (
                     <TableRow key={u.id} className="hover:bg-muted/40 transition">
+                      <TableCell>
+                        {u.role !== 'ADMIN' && u.role !== 'SUPER_ADMIN' && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${u.name}`}
+                            checked={selected.includes(u.id)}
+                            disabled={bulkBusy}
+                            onChange={(e) =>
+                              setSelected((prev) => (e.target.checked ? [...prev, u.id] : prev.filter((id) => id !== u.id)))
+                            }
+                          />
+                        )}
+                      </TableCell>
+
                       {/* Name & Email with Avatar Initials */}
                       <TableCell>
                         <div className="flex items-center space-x-3">

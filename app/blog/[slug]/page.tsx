@@ -76,8 +76,8 @@ export default async function SingleBlogPage({ params, searchParams }: BlogPageP
     datePublished: post.publishedAt?.toISOString() || post.createdAt.toISOString(),
     dateModified: post.updatedAt.toISOString(),
     author: {
-      '@type': 'Person',
-      name: post.author?.name || 'Pricesupdates Editorial Team',
+      '@type': 'Organization',
+      name: 'Prices Updates Team',
     },
     publisher: {
       '@type': 'Organization',
@@ -135,7 +135,7 @@ export default async function SingleBlogPage({ params, searchParams }: BlogPageP
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground border-y py-3">
             <div className="flex items-center space-x-1.5">
               <User className="h-3.5 w-3.5" />
-              <span>By {post.author?.name || 'Pricesupdates Editorial'}</span>
+              <span>By Prices Updates Team</span>
             </div>
             <div className="flex items-center space-x-1.5">
               <Calendar className="h-3.5 w-3.5" />
