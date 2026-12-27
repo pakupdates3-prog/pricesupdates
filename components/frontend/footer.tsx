@@ -186,6 +186,7 @@ export function FrontendFooter() {
                   type="email"
                   required
                   placeholder="Enter your email…"
+                  aria-label="Email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-8 text-xs bg-background"

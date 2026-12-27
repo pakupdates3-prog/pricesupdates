@@ -156,6 +156,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
                   type="text"
                   name="q"
                   placeholder={heroPlaceholder}
+                  aria-label={heroPlaceholder}
                   className="w-full bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground"
                 />
                 <button
