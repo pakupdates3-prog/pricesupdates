@@ -15,20 +15,14 @@ export const metadata: Metadata = {
 }
 
 export default async function ComparePage() {
-  const sections = await Promise.all(
-    KINDS.map(async (k) => {
-      const [items, total] = await Promise.all([
-        prisma.post.findMany({
-          where: { status: 'PUBLISHED', categories: { some: { category: { slug: k.categorySlug } } } },
-          orderBy: { publishedAt: 'desc' },
-          take: 8,
-          select: { title: true, slug: true },
-        }),
-        prisma.post.count({ where: { status: 'PUBLISHED', categories: { some: { category: { slug: k.categorySlug } } } } }),
-      ])
-      return { kind: k, items, total }
-    })
-  )
+  // one kind at a time: asking for all of them at once used up the database connections and the page failed
+  const sections = []
+  for (const k of KINDS) {
+    const where = { status: 'PUBLISHED' as const, categories: { some: { category: { slug: k.categorySlug } } } }
+    const total = await prisma.post.count({ where })
+    const items = total ? await prisma.post.findMany({ where, orderBy: { publishedAt: 'desc' }, take: 8, select: { title: true, slug: true } }) : []
+    sections.push({ kind: k, items, total })
+  }
   const live = sections.filter((s) => s.total > 0)
 
   return (
