@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic'
 interface HomePageProps {
   searchParams?: {
     country?: string
+    preview?: string
   }
 }
 
@@ -35,5 +36,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     'PK'
   ).toUpperCase()
 
-  return <HomePageView countryCode={countryCode} />
+  // drafts can be looked at only on the developer's own computer, never on the live site
+  const previewDrafts = process.env.NODE_ENV === 'development' && searchParams?.preview === 'drafts'
+
+  return <HomePageView countryCode={countryCode} previewDrafts={previewDrafts} />
 }

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { getHomeData, type HomePost } from '@/lib/home-data'
+import { getHomeData, getHomePreview, type HomePost, type HomeSection } from '@/lib/home-data'
 import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
 import { AdBanner } from '@/components/frontend/ad-banner'
@@ -11,62 +11,100 @@ import { getMarketConfig } from '@/lib/localization/country-context'
 
 interface HomePageViewProps {
   countryCode?: string
+  previewDrafts?: boolean
 }
 
-function PostCard({ post, href, big, compact }: { post: HomePost; href: string; big?: boolean; compact?: boolean }) {
+function PostImage({ post, eager, className }: { post: HomePost; eager?: boolean; className: string }) {
   return (
-    <Card className={`overflow-hidden group hover:border-primary/40 hover:shadow-md transition ${big ? 'lg:row-span-1' : ''}`}>
-      <Link href={href} className="block">
-        <div className={`relative w-full overflow-hidden bg-muted ${'aspect-video'}`}>
-          {post.imageUrl ? (
-            <img
-              src={post.imageUrl}
-              alt={post.imageAlt || post.title}
-              width={big ? 800 : 400}
-              height={big ? 600 : 225}
-              loading={big ? 'eager' : 'lazy'}
-              decoding="async"
-              {...(big ? { fetchPriority: 'high' as const } : {})}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-          ) : (
-            <div className="h-full w-full bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-3 text-center">
-              <span className="text-xs font-semibold text-slate-300 line-clamp-2">{post.title}</span>
-            </div>
-          )}
-          {post.status !== 'PUBLISHED' && (
-            <span className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/90 text-white">DRAFT</span>
-          )}
-        </div>
-        <div className={compact ? 'p-3' : 'p-4'}>
-          {post.category && !compact && <Badge variant="outline" className="text-[10px] mb-2">{post.category}</Badge>}
-          <h3 className={`font-bold tracking-tight group-hover:text-primary transition ${big ? 'text-lg' : compact ? 'text-xs line-clamp-2' : 'text-sm line-clamp-2'}`}>
-            {post.title}
-          </h3>
-          {!compact && (
-            <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2">{post.excerpt || 'Verified price and full specifications.'}</p>
-          )}
-        </div>
-      </Link>
-    </Card>
+    <div className={`relative overflow-hidden bg-muted ${className}`}>
+      {post.imageUrl ? (
+        <img
+          src={post.imageUrl}
+          alt={post.imageAlt || post.title}
+          width={400}
+          height={225}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+      ) : (
+        <div className="h-full w-full bg-muted" />
+      )}
+      {post.status !== 'PUBLISHED' && (
+        <span className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/90 text-white">DRAFT</span>
+      )}
+    </div>
   )
 }
 
-export async function HomePageView({ countryCode: propCountryCode }: HomePageViewProps) {
-  let home: Awaited<ReturnType<typeof getHomeData>> = { latest: [], sections: [] }
+function Section({ sec, href, first, place }: { sec: HomeSection; href: (p: HomePost) => string; first: boolean; place: string }) {
+  const columns = sec.layout === 'six' ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4'
+  return (
+    <section id={sec.slug} aria-labelledby={`${sec.slug}-title`} className="scroll-mt-24 py-8 border-b border-border">
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex items-end justify-between gap-3 mb-5 border-b-2 border-primary/20 pb-2">
+          <h2 id={`${sec.slug}-title`} className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+            <span aria-hidden="true">{sec.icon}</span>
+            {sec.heading}
+            {!/Comparisons/.test(sec.label) && <span className="hidden sm:inline text-sm font-medium text-muted-foreground">– Prices in {place}</span>}
+          </h2>
+          <Link href={`/categories/${sec.slug}`} className="shrink-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
+            All {sec.label} <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        {sec.layout === 'lines' ? (
+          <ul className="grid gap-x-8 md:grid-cols-2">
+            {sec.posts.map((p) => (
+              <li key={p.id} className="border-b border-border">
+                <Link href={href(p)} className="group flex items-center gap-3 py-2.5">
+                  <PostImage post={p} className="h-12 w-20 shrink-0 rounded-md" />
+                  <h3 className="text-sm font-semibold leading-snug line-clamp-2 group-hover:text-primary transition">{p.title}</h3>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className={`grid gap-3 sm:gap-4 ${columns}`}>
+            {sec.posts.map((p, i) => (
+              <Card key={p.id} className="overflow-hidden group hover:border-primary/40 hover:shadow-md transition">
+                <Link href={href(p)} className="block">
+                  <PostImage post={p} eager={first && i < 2} className="aspect-video w-full" />
+                  <div className="p-3">
+                    <h3 className="text-xs sm:text-sm font-bold tracking-tight leading-snug line-clamp-2 group-hover:text-primary transition">{p.title}</h3>
+                    {sec.layout !== 'row' && p.excerpt && <p className="hidden sm:block text-xs text-muted-foreground mt-1.5 line-clamp-2">{p.excerpt}</p>}
+                  </div>
+                </Link>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export async function HomePageView({ countryCode: propCountryCode, previewDrafts }: HomePageViewProps) {
+  let home: Awaited<ReturnType<typeof getHomeData>> = { sections: [] }
   try {
-    home = await getHomeData()
+    home = await (previewDrafts ? getHomePreview() : getHomeData())
   } catch (err) {
     console.warn('[HomePageView] data fallback:', err)
   }
 
   const categoryCards = [
-    { name: 'Mobile Phones', slug: 'mobile-phones', icon: '📱', desc: 'Latest flagship & budget smartphone rates' },
-    { name: 'Laptops', slug: 'laptops', icon: '💻', desc: 'Ultrabooks, MacBooks & gaming laptops' },
-    { name: 'Solar Panels', slug: 'solar-power', icon: '⚡', desc: 'Solar panels, inverters & battery backup' },
-    { name: 'Generators & Power', slug: 'power', icon: '🔋', desc: 'Commercial & home petrol/diesel generators' },
-    { name: 'Restaurants & Dining', slug: 'restaurants', icon: '🍽️', desc: 'Menus, buffets & dining deals' },
-    { name: 'Hotels & Hostels', slug: 'hotels', icon: '🏨', desc: 'Room tariffs & verified amenities' },
+    { name: 'Mobile Phones', href: '/categories/mobile-phones', icon: '📱' },
+    { name: 'Laptops', href: '/categories/laptops', icon: '💻' },
+    { name: 'Air Conditioners', href: '/categories/air-conditioner', icon: '❄️' },
+    { name: 'Refrigerators', href: '/categories/refrigerator', icon: '🧊' },
+    { name: 'LED TVs', href: '/categories/tvs', icon: '📺' },
+    { name: 'Washing Machines', href: '/categories/washing-machine', icon: '🧺' },
+    { name: 'Bikes', href: '/categories/motorcycles', icon: '🏍️' },
+    { name: 'Solar Panels', href: '/categories/solar-panel', icon: '⚡' },
+    { name: 'Generators', href: '/categories/generator', icon: '🔌' },
+    { name: 'Smartwatches', href: '/categories/smartwatches', icon: '⌚' },
+    { name: 'Restaurants', href: '/restaurants', icon: '🍽️' },
+    { name: 'Hotels', href: '/hotels', icon: '🏨' },
   ]
 
   const cookieStore = cookies()
@@ -105,8 +143,28 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
   const countryQuery = `?country=${countryCode.toLowerCase()}`
   const postHref = (p: HomePost) => `/posts/${p.slug}${countryQuery}`
 
+  // tells search engines what the site is and which articles the page lists
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://pricesupdates.com').replace(/\/$/, '')
+  const listed = home.sections.flatMap((s) => s.posts.slice(0, 4)).filter((p) => p.status === 'PUBLISHED')
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        name: 'Prices Updates',
+        url: siteUrl,
+        potentialAction: { '@type': 'SearchAction', target: `${siteUrl}/search?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+      },
+      {
+        '@type': 'ItemList',
+        itemListElement: listed.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${siteUrl}/posts/${p.slug}`, name: p.title })),
+      },
+    ],
+  }).replace(/</g, '\\u003c')
+
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <FrontendHeader />
 
       {/* Header Ad Unit */}
@@ -116,8 +174,8 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
 
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="relative overflow-hidden py-16 md:py-24 border-b border-border bg-gradient-to-b from-muted/30 to-background">
-          <div className="container mx-auto max-w-5xl px-4 sm:px-6 text-center space-y-6">
+        <section className="relative overflow-hidden py-8 md:py-12 border-b border-border bg-gradient-to-b from-muted/30 to-background">
+          <div className="container mx-auto max-w-5xl px-4 sm:px-6 text-center space-y-4">
             <div className="inline-flex items-center space-x-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
               <span className="text-sm">{market.flag}</span>
               <Tag className="h-3.5 w-3.5" />
@@ -132,7 +190,7 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
               </span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight">
               {isEs
                 ? `Índice de Precios en ${market.name}`
                 : isDe
@@ -170,104 +228,59 @@ export async function HomePageView({ countryCode: propCountryCode }: HomePageVie
           </div>
         </section>
 
-        {/* Categories Grid */}
-        <section className="py-12 border-b border-border">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-2xl font-bold tracking-tight">Browse Categories</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Explore price updates by product category in {placeName}
-                </p>
-              </div>
-              <Link
-                href="/categories"
-                className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-              >
-                <span>View All 251 Categories</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+        {/* Quick links to the sections below */}
+        {home.sections.length > 1 && (
+          <nav aria-label="Categories on this page" className="border-b border-border">
+            <div className="container mx-auto max-w-7xl px-4 sm:px-6 py-3 flex gap-2 overflow-x-auto md:flex-wrap md:justify-center md:overflow-visible">
+              {home.sections.map((s) => (
+                <a key={s.slug} href={`#${s.slug}`} className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:border-primary hover:text-primary transition">
+                  <span aria-hidden="true">{s.icon}</span> {s.label}
+                </a>
+              ))}
             </div>
+          </nav>
+        )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-              {categoryCards.map((cat) => {
-                const targetHref =
-                  cat.slug === 'restaurants'
-                    ? '/restaurants'
-                    : cat.slug === 'hotels'
-                    ? '/hotels'
-                    : `/categories/${cat.slug}`
-                return (
-                  <Link
-                    key={cat.slug}
-                    href={targetHref}
-                    className="group rounded-xl border border-border bg-card p-4 text-center hover:border-primary/50 hover:shadow-md transition duration-200"
-                  >
-                    <div className="text-3xl mb-2 group-hover:scale-110 transition-transform">{cat.icon}</div>
-                    <h3 className="font-semibold text-xs text-foreground group-hover:text-primary transition line-clamp-1">
-                      {cat.name}
-                    </h3>
-                    <p className="text-[10px] text-muted-foreground mt-1 line-clamp-2">{cat.desc}</p>
-                  </Link>
-                )
-              })}
+        {home.sections.length === 0 && (
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 py-10">
+            <div className="rounded-xl border border-dashed p-12 text-center text-xs text-muted-foreground">
+              No articles yet. Publish your first price guide from the admin panel.
             </div>
           </div>
-        </section>
+        )}
 
-        {/* Homepage In-Feed Ad */}
-        <div className="container mx-auto max-w-7xl px-4">
-          <AdBanner placement="homepage-ad" />
-        </div>
-
-        {/* Latest from every category */}
-        <section className="py-12">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold tracking-tight">Latest Mobile Phones</h2>
-              {isUs && <p className="text-sm font-semibold text-primary mt-0.5">Mobile Prices in USA</p>}
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Fresh specifications and prices from every category.
-              </p>
-            </div>
-            {home.latest.length === 0 ? (
-              <div className="rounded-xl border border-dashed p-12 text-center text-xs text-muted-foreground">
-                No articles yet. Publish your first price guide from the admin panel.
-              </div>
-            ) : (
-              <div className="grid gap-4 lg:grid-cols-3">
-                <PostCard post={home.latest[0]} href={postHref(home.latest[0])} big />
-                <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
-                  {home.latest.slice(1).map((p) => (
-                    <PostCard key={p.id} post={p} href={postHref(p)} />
-                  ))}
-                </div>
+        {home.sections.map((sec, i) => (
+          <div key={sec.slug}>
+            {isUs && sec.slug === 'mobile-phones' && <p className="container mx-auto max-w-7xl px-4 sm:px-6 pt-6 text-sm font-semibold text-primary">Mobile Prices in USA</p>}
+            <Section sec={sec} href={postHref} first={i === 0} place={placeName} />
+            {i === 1 && (
+              <div className="container mx-auto max-w-7xl px-4">
+                <AdBanner placement="homepage-ad" />
               </div>
             )}
           </div>
-        </section>
-
-        {home.sections.map((sec, i) => (
-          <section key={sec.slug} className={`py-10 ${i % 2 === 0 ? 'bg-muted/20' : ''} border-t border-border`}>
-            <div className="container mx-auto max-w-7xl px-4 sm:px-6">
-              <div className="flex items-end justify-between mb-5">
-                <h2 className="text-xl font-bold tracking-tight flex items-center gap-2">
-                  <span aria-hidden="true">{sec.icon}</span>
-                  {sec.label}
-                  <span className="text-xs font-normal text-muted-foreground">({sec.total})</span>
-                </h2>
-                <Link href={`/categories/${sec.slug}`} className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
-                  View all <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {sec.posts.map((p) => (
-                  <PostCard key={p.id} post={p} href={postHref(p)} compact />
-                ))}
-              </div>
-            </div>
-          </section>
         ))}
+
+        {/* Categories Grid */}
+        <section className="py-10">
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold tracking-tight">Browse Categories</h2>
+              <Link href="/categories" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+                <span>View All Categories</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+              {categoryCards.map((cat) => (
+                <Link key={cat.href} href={cat.href} className="group rounded-xl border border-border bg-card p-3 text-center hover:border-primary/50 hover:shadow-md transition">
+                  <div className="text-2xl mb-1" aria-hidden="true">{cat.icon}</div>
+                  <h3 className="font-semibold text-xs group-hover:text-primary transition">{cat.name}</h3>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {/* Global Interstitial Popup Ad Check */}
         <AdBanner placement="interstitial-popup-ad" />

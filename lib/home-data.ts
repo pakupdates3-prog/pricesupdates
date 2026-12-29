@@ -13,27 +13,39 @@ export interface HomePost {
   category: string | null
 }
 
+/** grid = 8 cards, six = 2 rows of 3, row = 4 cards, lines = compact list */
+export type HomeLayout = 'grid' | 'six' | 'row' | 'lines'
+
 export interface HomeSection {
   slug: string
   label: string
+  heading: string
   icon: string
-  total: number
+  layout: HomeLayout
   posts: HomePost[]
 }
 
-/** Category sections shown on the home page (a section with no posts is simply not shown). */
-const SECTIONS: Array<{ slug: string; label: string; icon: string }> = [
-  { slug: 'mobile-phones', label: 'Mobile Phones', icon: '📱' },
-  { slug: 'laptops', label: 'Laptops', icon: '💻' },
-  { slug: 'cars', label: 'Cars', icon: '🚗' },
-  { slug: 'bikes', label: 'Bikes', icon: '🏍️' },
-  { slug: 'solar-power', label: 'Solar Power', icon: '⚡' },
-  { slug: 'batteries', label: 'Batteries & UPS', icon: '🔋' },
-  { slug: 'water-pumps', label: 'Water Pumps', icon: '💧' },
-  { slug: 'restaurants', label: 'Restaurants', icon: '🍽️' },
-  { slug: 'hotels', label: 'Hotels', icon: '🏨' },
-  { slug: 'celebrities', label: 'Net Worth', icon: '⭐' },
-  { slug: 'names', label: 'Names & Meanings', icon: '📛' },
+const COUNT: Record<HomeLayout, number> = { grid: 8, six: 6, row: 4, lines: 8 }
+
+/** Category sections on the home page, most searched first (a section with no posts is not shown). */
+const SECTIONS: Array<{ slug: string; also?: string[]; label: string; heading?: string; icon: string; layout: HomeLayout }> = [
+  { slug: 'mobile-phones', label: 'Mobile Phones', heading: 'Latest Mobile Phones', icon: '📱', layout: 'grid' },
+  { slug: 'mobile-comparison', label: 'Mobile Comparisons', icon: '🆚', layout: 'lines' },
+  { slug: 'laptops', label: 'Laptops', heading: 'Latest Laptops', icon: '💻', layout: 'grid' },
+  { slug: 'air-conditioner', label: 'Air Conditioners', icon: '❄️', layout: 'six' },
+  { slug: 'refrigerator', label: 'Refrigerators', icon: '🧊', layout: 'row' },
+  { slug: 'tvs', label: 'LED TVs', icon: '📺', layout: 'row' },
+  { slug: 'washing-machine', label: 'Washing Machines', icon: '🧺', layout: 'row' },
+  { slug: 'motorcycles', also: ['bikes'], label: 'Bikes', icon: '🏍️', layout: 'six' },
+  { slug: 'solar-panel', also: ['inverter', 'solar-power'], label: 'Solar Panels & Inverters', icon: '⚡', layout: 'row' },
+  { slug: 'generator', label: 'Generators', icon: '🔌', layout: 'row' },
+  { slug: 'smartwatches', label: 'Smartwatches', icon: '⌚', layout: 'row' },
+  { slug: 'earbuds', also: ['headphones'], label: 'Earbuds & Headphones', icon: '🎧', layout: 'row' },
+  { slug: 'laptop-comparison', label: 'Laptop Comparisons', icon: '🆚', layout: 'lines' },
+  { slug: 'microwave', label: 'Microwave Ovens', icon: '🍲', layout: 'row' },
+  { slug: 'cars', label: 'Cars', icon: '🚗', layout: 'row' },
+  { slug: 'restaurants', label: 'Restaurants', icon: '🍽️', layout: 'row' },
+  { slug: 'hotels', label: 'Hotels', icon: '🏨', layout: 'row' },
 ]
 
 const select = {
@@ -62,22 +74,28 @@ function shape(p: any): HomePost {
   }
 }
 
-async function load(): Promise<{ latest: HomePost[]; sections: HomeSection[] }> {
+async function load(withDrafts = false): Promise<{ sections: HomeSection[] }> {
   // Only published posts are ever shown to visitors; drafts stay private until you publish them
-  const base = { status: 'PUBLISHED' as const }
+  const base = withDrafts ? {} : { status: 'PUBLISHED' as const }
 
-  const latest = await prisma.post.findMany({ where: base, take: 5, orderBy: { createdAt: 'desc' }, select })
   const sections: HomeSection[] = []
+  // one after another, so the home page never asks the database for many connections at once
   for (const s of SECTIONS) {
-    const where = { ...base, categories: { some: { category: { slug: s.slug } } } }
-    const [total, posts] = await Promise.all([
-      prisma.post.count({ where }),
-      prisma.post.findMany({ where, take: 4, orderBy: { createdAt: 'desc' }, select }),
-    ])
-    if (posts.length) sections.push({ ...s, total, posts: posts.map(shape) })
+    const posts = await prisma.post.findMany({
+      where: { ...base, categories: { some: { category: { slug: { in: [s.slug, ...(s.also || [])] } } } } },
+      take: COUNT[s.layout],
+      orderBy: { createdAt: 'desc' },
+      select,
+    })
+    if (posts.length) {
+      sections.push({ slug: s.slug, label: s.label, heading: s.heading || s.label, icon: s.icon, layout: s.layout, posts: posts.map(shape) })
+    }
   }
-  return { latest: latest.map(shape), sections }
+  return { sections }
 }
 
 /** Cached for 5 minutes: the home page costs (almost) no database work per visit. */
-export const getHomeData = unstable_cache(load, ['home-data-v2'], { revalidate: 300, tags: ['home'] })
+export const getHomeData = unstable_cache(() => load(), ['home-data-v3'], { revalidate: 300, tags: ['home'] })
+
+/** For looking at the layout on the developer's own computer before publishing. */
+export const getHomePreview = () => load(true)
