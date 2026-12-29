@@ -46,11 +46,11 @@ function Section({ sec, href, first, place }: { sec: HomeSection; href: (p: Home
           <h2 id={`${sec.slug}-title`} className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
             <span aria-hidden="true">{sec.icon}</span>
             {sec.heading}
-            {!/Comparisons/.test(sec.label) && <span className="hidden sm:inline text-sm font-medium text-muted-foreground">– Prices in {place}</span>}
+            {!/Comparisons|Upcoming/.test(sec.label) && <span className="hidden sm:inline text-sm font-medium text-muted-foreground">– Prices in {place}</span>}
           </h2>
-          <Link href={`/categories/${sec.slug}`} className="shrink-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
+          {sec.link && <Link href={`/categories/${sec.slug}`} className="shrink-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
             All {sec.label} <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </Link>}
         </div>
 
         {sec.layout === 'lines' ? (
@@ -253,7 +253,7 @@ export async function HomePageView({ countryCode: propCountryCode, previewDrafts
           <div key={sec.slug}>
             {isUs && sec.slug === 'mobile-phones' && <p className="container mx-auto max-w-7xl px-4 sm:px-6 pt-6 text-sm font-semibold text-primary">Mobile Prices in USA</p>}
             <Section sec={sec} href={postHref} first={i === 0} place={placeName} />
-            {i === 1 && (
+            {i === 2 && (
               <div className="container mx-auto max-w-7xl px-4">
                 <AdBanner placement="homepage-ad" />
               </div>
