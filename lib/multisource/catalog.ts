@@ -5,6 +5,7 @@ import { hostStatus, throttleInfo, SourceBlocked, politeGet } from './http'
 import { mergeSources, type SourceSpecs, type Merged } from './merge'
 import { normalizeTitleForComparison } from '@/lib/content/duplicate-detector'
 import { countRealSpecs } from '@/lib/specs/gsmarena'
+import { pickDevicePhoto } from '@/lib/media/device-photo'
 
 export interface BrandState { name: string; url: string; nextUrl: string | null; done: boolean; count: number; scannedAt: string }
 interface Catalog { brandList: Brand[] | null; brands: Record<string, BrandState>; items: Record<string, CatItem> }
@@ -120,6 +121,8 @@ export function buildGroups(enabled: SourceId[]): Group[] {
     if (!enabled.includes(s.id)) continue
     const cat = loadCatalog(s.id)
     for (const it of Object.values(cat.items)) {
+      // a brand's price list page ("Samsung Mobile Phone Prices") is not a phone
+      if (/\b(mobiles?|phones?)\b.*\bprices?\b/i.test(it.name)) continue
       const uk = urlModelKey(it.url)
       const nk = modelKey(it.name)
       if ((uk || nk).length < 3) continue
@@ -154,6 +157,8 @@ export interface Gathered {
   /** every other labelled row the sources had (not part of the merged fields), for the "More specifications" table */
   extra: { label: string; value: string }[]
   manual: string[]
+  /** real product photo from one of the source pages */
+  image: string
 }
 
 /** Reads the phone page of every source that has this model (from disk if it was read before) and merges them. */
@@ -162,6 +167,7 @@ export async function gatherPhone(group: Group, enabled: SourceId[]): Promise<Ga
   const used: Gathered['used'] = []
   const errors: Gathered['errors'] = []
   const extra: Gathered['extra'] = []
+  const photos: Record<string, string> = {}
   const seen = new Set<string>()
   const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '')
   for (const s of SOURCES) {
@@ -178,6 +184,9 @@ export async function gatherPhone(group: Group, enabled: SourceId[]): Promise<Ga
         specs = s.parse(lastHtml)
         if (countRealSpecs(specs) >= 2 || Object.keys(specs).length >= 6) writePage(url, specs)
       }
+      if (lastHtml) { const src = pickDevicePhoto(lastHtml, url); if (src) writePage(url + '#img', { src }) }
+      const photo = readPage(url + '#img')?.src
+      if (photo) photos[s.id] = photo
       const n = Object.keys(specs).length
       if (n === 0) { errors.push({ source: s.id, error: 'no specifications found on the page' }); continue }
       list.push({ source: s.id, label: s.label, priority: s.priority, specs })
@@ -213,7 +222,8 @@ export async function gatherPhone(group: Group, enabled: SourceId[]): Promise<Ga
       extra.push({ label, value: v })
     }
   }
-  return { merged: mergeSources(list), used, errors, extra, manual: manualPagesFor(group.key).map((m) => m.label) }
+  const image = ['propakistani', 'mygsm', 'phoneworld', 'whatmobile', 'gsmarena'].map((id) => photos[id]).find(Boolean) || Object.values(photos)[0] || ''
+  return { merged: mergeSources(list), used, errors, extra, image, manual: manualPagesFor(group.key).map((m) => m.label) }
 }
 
 export type { Specs }

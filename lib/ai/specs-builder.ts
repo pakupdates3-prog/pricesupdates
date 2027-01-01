@@ -227,7 +227,8 @@ export function normalizeCategorySlug(rawCategory?: string): ProductCategory | n
 export function detectProductCategory(topic: string, explicitCategory?: string): ProductCategory {
   // Appliances and PC parts have no layout of their own. Without this an "Inverter" AC or fridge became solar equipment
   // and "graphics-cards" became cars.
-  if (/^(air-condition|air-cooler|refrigerator|washing-machine|microwave|water-dispenser|tvs?(-|$)|monitors?(-|$)|gaming-|graphics-card|motherboard|processor|ssd|hard-drive|ram(-|$)|power-suppl|pc-case|camera|earbud|headphone)/.test(explicitCategory || '')) return 'general'
+  if (/^(car-)?batter(y|ies)(-|$)/.test(explicitCategory || '')) return 'batteries'
+  if (/^(air-condition|air-cooler|refrigerator|washing-machine|microwave|water-dispenser|tvs?(-|$)|monitors?(-|$)|gaming-|graphics-card|gpu|motherboard|processor|cpu|ssd|hard-drive|hdd|ram(-|$)|memory|power-suppl|psu|pc-|casing|camera|earbud|headphone|smartwatch|tablet|controller|console|generator|tyre)/.test(explicitCategory || '')) return 'general'
 
   const normalized = normalizeCategorySlug(explicitCategory)
   if (normalized) return normalized

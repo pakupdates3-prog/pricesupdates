@@ -3,7 +3,7 @@ import path from 'path'
 import * as cheerio from 'cheerio'
 import { readJson, writeJson } from './cache'
 import { politeGet } from './http'
-import { parseAnyPage } from './manual'
+import { parseArticlePage } from './article-specs'
 import { SOURCES, type Source, type CatItem } from './sources'
 
 /**
@@ -24,7 +24,8 @@ const MEDIA = /\.(jpe?g|png|gif|webp|svg|pdf|css|js|xml|ico)(\?|$)/i
 
 /** "vivo-v80-lite-price-in-pakistan-specs" -> "Vivo V80 Lite" */
 function nameFromSlug(slug: string): string {
-  const s = decodeURIComponent(slug).toLowerCase().replace(/\.html?$/, '')
+  // some websites end the link with their own record number ("...-pro-16182"); model numbers are 4 digits at most
+  const s = decodeURIComponent(slug).toLowerCase().replace(/\.(html?|php)$/, '').replace(/[-_]\d{5,}$/, '')
   const cut = s.split(/-(?:price|prices|specs?|specifications?|review|reviews|launched|launch|official|features|full|detailed|and|vs|comparison|in-pakistan|pakistan)(?:-|$)/)[0]
   return titleCase(cut || s)
 }
@@ -55,7 +56,9 @@ export function makeSource(c: CustomSource): Source {
         seen.add(h)
         if (/^(best|top|how|why|what|new-|latest|upcoming)|calculator|newsletter|guide|tips|tricks|^vs-|-vs-|compare|comparison|list-of|under-\d|deals?$/i.test(last)) return
         if (!/\d/.test(last) && !/price|spec|review/i.test(last)) return
-        const name = nameFromSlug(last)
+        // a link that is only a code ("/model/8c9c153") takes its name from the link text
+        const coded = /^[0-9a-f]{6,10}$/i.test(last)
+        const name = coded ? ($(a).text() || $(a).find('img').attr('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 80) : nameFromSlug(last)
         if (name.length < 3) return
         items.push({ name, url: h, brand: '' })
       })
@@ -70,8 +73,8 @@ export function makeSource(c: CustomSource): Source {
       if (nextUrl === url) nextUrl = ''
       return { items, next: nextUrl || null }
     },
-    parse: (html) => parseAnyPage(html).specs,
-    raw: (html) => parseAnyPage(html).raw,
+    parse: (html) => parseArticlePage(html).specs,
+    raw: (html) => parseArticlePage(html).raw,
   }
 }
 

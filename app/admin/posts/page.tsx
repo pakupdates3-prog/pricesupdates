@@ -39,6 +39,30 @@ export default function AdminPostsPage() {
   const [loading, setLoading] = React.useState(true)
   const [currentStatus, setCurrentStatus] = React.useState('ALL')
   const [searchQuery, setSearchQuery] = React.useState('')
+  // Category filter: every category and sub-category, read from the database
+  const [categoryId, setCategoryId] = React.useState('')
+  const [categories, setCategories] = React.useState<{ id: string; label: string }[]>([])
+  const [page, setPage] = React.useState(1)
+  const [total, setTotal] = React.useState(0)
+  React.useEffect(() => {
+    fetch('/api/categories')
+      .then((r) => r.json())
+      .then((d) => {
+        const all: any[] = d?.categories || []
+        const out: { id: string; label: string }[] = []
+        const add = (parentId: string | null, depth: number) =>
+          all
+            .filter((c) => (c.parentId || null) === parentId)
+            .forEach((c) => {
+              out.push({ id: c.id, label: `${'\u00a0\u00a0\u00a0\u00a0'.repeat(depth)}${depth ? '↳ ' : ''}${c.name}` })
+              if (depth < 4) add(c.id, depth + 1)
+            })
+        add(null, 0)
+        setCategories(out)
+      })
+      .catch(() => {})
+  }, [])
+
   const [counts, setCounts] = React.useState({
     all: 0,
     published: 0,
@@ -58,19 +82,27 @@ export default function AdminPostsPage() {
   const [showBulkDeleteModal, setShowBulkDeleteModal] = React.useState(false)
   const [deletingBulk, setDeletingBulk] = React.useState(false)
 
+  // only the answer to the newest request is shown (filters can change while one is loading)
+  const latest = React.useRef(0)
+
   // Fetch Posts
   const fetchPosts = React.useCallback(async () => {
     setLoading(true)
+    const mine = ++latest.current
     try {
       const params = new URLSearchParams()
       if (currentStatus !== 'ALL') params.set('status', currentStatus)
       if (searchQuery.trim()) params.set('search', searchQuery.trim())
+      if (categoryId) params.set('category', categoryId)
       params.set('limit', '100')
+      params.set('page', String(page))
 
       const res = await fetch(`/api/posts?${params.toString()}`)
       const data = await res.json()
+      if (mine !== latest.current) return
       if (data?.posts) {
         setPosts(data.posts)
+        setTotal(data.total || 0)
       }
       if (data?.counts) {
         setCounts(data.counts)
@@ -82,9 +114,9 @@ export default function AdminPostsPage() {
         variant: 'destructive',
       })
     } finally {
-      setLoading(false)
+      if (mine === latest.current) setLoading(false)
     }
-  }, [currentStatus, searchQuery, toast])
+  }, [currentStatus, searchQuery, categoryId, page, toast])
 
   React.useEffect(() => {
     fetchPosts()
@@ -93,7 +125,8 @@ export default function AdminPostsPage() {
   // Clear selections when filter or data changes
   React.useEffect(() => {
     setSelectedIds([])
-  }, [currentStatus, searchQuery])
+    setPage(1)
+  }, [currentStatus, searchQuery, categoryId])
 
   // Select / Deselect All
   const handleSelectAll = (checked: boolean) => {
@@ -101,6 +134,42 @@ export default function AdminPostsPage() {
       setSelectedIds(posts.map((p) => p.id))
     } else {
       setSelectedIds([])
+    }
+  }
+
+  // Every post of the current list (all pages), not only the ones on screen
+  const selectAllMatching = async () => {
+    const params = new URLSearchParams({ idsOnly: '1' })
+    if (currentStatus !== 'ALL') params.set('status', currentStatus)
+    if (searchQuery.trim()) params.set('search', searchQuery.trim())
+    if (categoryId) params.set('category', categoryId)
+    const d = await fetch(`/api/posts?${params.toString()}`).then((r) => r.json()).catch(() => null)
+    if (d?.ids) setSelectedIds(d.ids)
+    else toast({ title: 'Could not select', description: d?.error || 'Try again.', variant: 'destructive' })
+  }
+
+  // Schedule the selected drafts
+  const [perDay, setPerDay] = React.useState('20')
+  const [startAt, setStartAt] = React.useState('')
+  const handleBulkSchedule = async () => {
+    if (selectedIds.length === 0 || bulkBusy) return
+    if (!window.confirm(`Schedule the selected drafts (${selectedIds.length} selected), ${perDay} a day? Published posts are not changed.`)) return
+    setBulkBusy(true)
+    try {
+      const res = await fetch('/api/posts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds, status: 'SCHEDULED', perDay, startAt: startAt ? new Date(startAt).toISOString() : '' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || 'Request failed')
+      toast({ title: 'Scheduled', description: `${data.count} post(s) over ${data.days} day(s).`, variant: 'success' })
+      setSelectedIds([])
+      fetchPosts()
+    } catch (err: any) {
+      toast({ title: 'Scheduling failed', description: err.message, variant: 'destructive' })
+    } finally {
+      setBulkBusy(false)
     }
   }
 
@@ -155,16 +224,21 @@ export default function AdminPostsPage() {
     if (!ok) return
     setBulkBusy(true)
     try {
-      const res = await fetch('/api/posts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selectedIds, status }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data?.error || 'Request failed')
+      // the server takes 500 at a time
+      let done = 0
+      for (let i = 0; i < selectedIds.length; i += 500) {
+        const res = await fetch('/api/posts', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: selectedIds.slice(i, i + 500), status }),
+        })
+        const d = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(`${d?.error || 'Request failed'} (${done} done before the error)`)
+        done += d.count || 0
+      }
       toast({
         title: status === 'PUBLISHED' ? 'Published' : 'Moved to Draft',
-        description: `${data.count ?? n} post(s) updated.`,
+        description: `${done || n} post(s) updated.`,
         variant: 'success',
       })
       setSelectedIds([])
@@ -218,8 +292,8 @@ export default function AdminPostsPage() {
     { label: 'Archived', value: 'ARCHIVED', count: counts.archived },
   ]
 
-  const isAllSelected = posts.length > 0 && selectedIds.length === posts.length
-  const isPartiallySelected = selectedIds.length > 0 && selectedIds.length < posts.length
+  const isAllSelected = posts.length > 0 && posts.every((p) => selectedIds.includes(p.id))
+  const pages = Math.max(1, Math.ceil(total / 100))
 
   return (
     <div className="space-y-6 p-8 max-w-7xl mx-auto">
@@ -302,17 +376,30 @@ export default function AdminPostsPage() {
 
       {/* Bulk Actions Floating / Sticky Bar */}
       {selectedIds.length > 0 && (
-        <div className="sticky top-4 z-20 p-3 bg-slate-900 border border-slate-700 text-slate-100 rounded-xl shadow-xl flex items-center justify-between animate-in fade-in slide-in-from-top-2">
+        <div className="sticky top-4 z-20 p-3 bg-slate-900 border border-slate-700 text-slate-100 rounded-xl shadow-xl flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center space-x-3 pl-2">
             <Badge variant="default" className="bg-blue-600 font-semibold text-xs">
               {selectedIds.length} Selected
             </Badge>
             <span className="text-xs text-slate-300 hidden sm:inline">
-              Publish, move to Draft, or delete the selected posts.
+              Publish, schedule, move to Draft, or delete the selected posts.
             </span>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1 text-xs text-slate-300">
+              Per day
+              <input type="text" inputMode="numeric" value={perDay} onChange={(e) => setPerDay(e.target.value.replace(/[^0-9, ]/g, ''))} title="One number, or a different number for each day: 50,100,200" className="h-8 w-20 rounded-md border border-slate-600 bg-slate-800 px-2 text-white" />
+            </label>
+            <label className="flex items-center gap-1 text-xs text-slate-300">
+              Start
+              <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} title="Empty = start now" className="h-8 rounded-md border border-slate-600 bg-slate-800 px-2 text-white [color-scheme:dark]" />
+            </label>
+            <Button size="sm" disabled={bulkBusy} onClick={handleBulkSchedule} className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-8">
+              <Clock className="mr-1.5 h-3.5 w-3.5" />
+              Schedule Selected
+            </Button>
+
             <Button
               size="sm"
               disabled={bulkBusy}
@@ -337,6 +424,8 @@ export default function AdminPostsPage() {
               variant="destructive"
               size="sm"
               onClick={() => setShowBulkDeleteModal(true)}
+              disabled={selectedIds.length > 100}
+              title={selectedIds.length > 100 ? 'Delete works for up to 100 posts at a time' : undefined}
               className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8"
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
@@ -358,7 +447,7 @@ export default function AdminPostsPage() {
 
       <Card className="border shadow-sm">
         <CardHeader className="pb-3">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex flex-col gap-3">
             {/* Status Tabs */}
             <div className="flex items-center space-x-1 border-b md:border-b-0 pb-2 md:pb-0 overflow-x-auto">
               {statuses.map((tab) => (
@@ -386,8 +475,19 @@ export default function AdminPostsPage() {
               ))}
             </div>
 
-            {/* Search Input */}
-            <div className="flex items-center space-x-2">
+            {/* Category and Search */}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                aria-label="Filter by category"
+                className="h-9 max-w-64 rounded-md border border-input bg-background px-2 py-0 text-xs"
+              >
+                <option value="">All categories</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
+              </select>
               <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <input
@@ -403,6 +503,21 @@ export default function AdminPostsPage() {
         </CardHeader>
 
         <CardContent>
+          {!loading && total > posts.length && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                {total} posts in this list.{' '}
+                <button type="button" onClick={selectAllMatching} className="font-semibold text-blue-600 underline">
+                  Select all {Math.min(total, 5000)}
+                </button>
+              </span>
+              <span className="flex items-center gap-2">
+                <Button variant="outline" size="sm" className="h-7 text-xs" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+                Page {page} of {pages}
+                <Button variant="outline" size="sm" className="h-7 text-xs" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
+              </span>
+            </div>
+          )}
           {loading ? (
             <div className="py-16 text-center">
               <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary mb-3" />

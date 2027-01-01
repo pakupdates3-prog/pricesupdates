@@ -502,7 +502,7 @@ export function buildTemplateReplacements(
     replacements['processor_model'] = val(specs.processor)
     replacements['generation'] = ''
     replacements['cpu_cores_and_threads'] = val(raw['CPU Cores'])
-    replacements['integrated_gpu'] = val(raw['Integrated GPU'], specs.gpu)
+    replacements['integrated_gpu'] = val(raw['Integrated GPU'])
     replacements['dedicated_gpu_and_vram'] = val(specs.gpu)
     replacements['operating_system'] = val(specs.os)
     replacements['installed_ram'] = val(specs.ram)

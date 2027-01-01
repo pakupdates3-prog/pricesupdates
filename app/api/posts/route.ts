@@ -3,6 +3,16 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import prisma from '@/lib/db'
 import { createSlug } from '@/lib/utils'
+import { planSchedule } from '@/lib/posts/plan'
+import { startPostScheduler } from '@/lib/posts/scheduler'
+
+/** the chosen category together with every sub-category under it */
+async function categoryTree(id: string): Promise<string[]> {
+  const all = await prisma.category.findMany({ select: { id: true, parentId: true } })
+  const ids = [id]
+  for (let i = 0; i < ids.length; i++) for (const c of all) if (c.parentId === ids[i] && !ids.includes(c.id)) ids.push(c.id)
+  return ids
+}
 
 export async function GET(req: Request) {
   const __auth = await requireStaff()
@@ -15,7 +25,10 @@ export async function GET(req: Request) {
     const page = parseInt(searchParams.get('page') || '1', 10)
     const limit = parseInt(searchParams.get('limit') || '20', 10)
 
-    const where: any = {}
+    const category = searchParams.get('category')
+    // the counts on top follow the chosen category too
+    const base: any = category ? { categories: { some: { categoryId: { in: await categoryTree(category) } } } } : {}
+    const where: any = { ...base }
     if (status && status !== 'ALL') {
       where.status = status
     }
@@ -24,6 +37,12 @@ export async function GET(req: Request) {
         { title: { contains: search } },
         { content: { contains: search } },
       ]
+    }
+
+    // only the ids, for "select all posts in this list"
+    if (searchParams.get('idsOnly') === '1') {
+      const rows = await prisma.post.findMany({ where, select: { id: true }, orderBy: { createdAt: 'desc' }, take: 5000 })
+      return NextResponse.json({ ids: rows.map((r) => r.id) })
     }
 
     const [posts, total, countAll, countPublished, countDraft, countScheduled, countArchived] =
@@ -41,11 +60,11 @@ export async function GET(req: Request) {
           },
         }),
         prisma.post.count({ where }),
-        prisma.post.count(),
-        prisma.post.count({ where: { status: 'PUBLISHED' } }),
-        prisma.post.count({ where: { status: 'DRAFT' } }),
-        prisma.post.count({ where: { status: 'SCHEDULED' } }),
-        prisma.post.count({ where: { status: 'ARCHIVED' } }),
+        prisma.post.count({ where: base }),
+        prisma.post.count({ where: { ...base, status: 'PUBLISHED' } }),
+        prisma.post.count({ where: { ...base, status: 'DRAFT' } }),
+        prisma.post.count({ where: { ...base, status: 'SCHEDULED' } }),
+        prisma.post.count({ where: { ...base, status: 'ARCHIVED' } }),
       ])
 
     return NextResponse.json({
@@ -217,18 +236,42 @@ export async function DELETE(req: Request) {
 }
 
 
-/** Bulk status change: { ids: string[], status: 'PUBLISHED' | 'DRAFT' } */
+/**
+ * Bulk status change: { ids: string[], status: 'PUBLISHED' | 'DRAFT' }
+ * or a schedule: { ids, status: 'SCHEDULED', perDay: "50" or "50,100,200", startAt }
+ */
 export async function PATCH(req: Request) {
   const __auth = await requireStaff()
   if (!__auth.ok) return __auth.response
 
   try {
-    const { ids, status } = await req.json()
+    const { ids, status, perDay, startAt } = await req.json()
     if (!Array.isArray(ids) || ids.length === 0) {
       return NextResponse.json({ error: 'IDs array is required' }, { status: 400 })
     }
+    if (status === 'SCHEDULED') {
+      const quota = String(perDay ?? '').split(',').map((x) => Math.min(500, Math.floor(Number(x)))).filter((x) => x >= 1)
+      if (!quota.length) return NextResponse.json({ error: 'Write how many posts a day.' }, { status: 400 })
+      const start = startAt ? new Date(startAt) : new Date()
+      if (Number.isNaN(start.getTime())) return NextResponse.json({ error: 'Start time is not valid.' }, { status: 400 })
+      // published posts are never taken off the site by a schedule
+      const posts = await prisma.post.findMany({
+        where: { id: { in: ids.slice(0, 5000) }, status: { in: ['DRAFT', 'SCHEDULED'] } },
+        select: { id: true },
+        orderBy: { createdAt: 'desc' },
+      })
+      if (!posts.length) return NextResponse.json({ error: 'None of the selected posts is a draft.' }, { status: 400 })
+      const plan = planSchedule(posts.length, quota, [''], start, false)
+      for (let i = 0; i < posts.length; i += 25) {
+        await prisma.$transaction(
+          posts.slice(i, i + 25).map((p, j) => prisma.post.update({ where: { id: p.id }, data: { status: 'SCHEDULED', scheduledAt: plan.slots[i + j].at } }))
+        )
+      }
+      startPostScheduler()
+      return NextResponse.json({ success: true, count: posts.length, days: plan.days })
+    }
     if (status !== 'PUBLISHED' && status !== 'DRAFT') {
-      return NextResponse.json({ error: 'Status must be PUBLISHED or DRAFT' }, { status: 400 })
+      return NextResponse.json({ error: 'Status must be PUBLISHED, DRAFT or SCHEDULED' }, { status: 400 })
     }
     const list: string[] = ids.filter((x: unknown) => typeof x === 'string').slice(0, 500)
 

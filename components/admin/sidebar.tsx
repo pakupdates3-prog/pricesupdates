@@ -66,63 +66,66 @@ interface NavItem {
 
 interface NavSection {
   title: string
+  icon: React.ElementType
   items: NavItem[]
 }
 
+const dashboard: NavItem = { label: 'Dashboard', href: '/admin', icon: LayoutDashboard }
+
 const navSections: NavSection[] = [
   {
-    title: 'Core',
-    items: [
-      { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-    ],
-  },
-  {
-    title: 'Content & CMS',
+    title: 'Content',
+    icon: FileText,
     items: [
       { label: 'All Posts', href: '/admin/posts', icon: FileText },
       { label: 'New Post', href: '/admin/posts/new', icon: FilePlus },
       { label: 'Pages', href: '/admin/pages', icon: Files },
       { label: 'Categories', href: '/admin/categories', icon: FolderTree },
       { label: 'Tags', href: '/admin/tags', icon: Tags },
-      { label: 'Internal Links', href: '/admin/internal-links', icon: Link2 },
-      { label: 'Repair Posts', href: '/admin/draft-repair', icon: Wrench },
-      { label: 'Multi-Source Specs', href: '/admin/multi-source', icon: Layers, badge: 'New' },
-      { label: 'Comparisons', href: '/admin/comparisons', icon: ArrowRightLeft },
-      { label: 'Duplicate Manager', href: '/admin/duplicates', icon: CopyCheck, badge: 'Guard' },
-      { label: 'Comments', href: '/admin/comments', icon: MessageSquare },
       { label: 'Media Library', href: '/admin/media', icon: ImageIcon },
+      { label: 'Comments', href: '/admin/comments', icon: MessageSquare },
+      { label: 'Internal Links', href: '/admin/internal-links', icon: Link2 },
+      { label: 'Duplicate Manager', href: '/admin/duplicates', icon: CopyCheck },
+      { label: 'Themes & Templates', href: '/admin/templates', icon: Palette },
+      { label: 'Navigation Menus', href: '/admin/menus', icon: MenuIcon },
+      { label: 'Widget Areas', href: '/admin/widgets', icon: Layout },
     ],
   },
   {
-    title: 'AI & Prices Updates',
+    title: 'Data Import',
+    icon: Layers,
     items: [
-      { label: 'Mobile Specs Importer', href: '/admin/specs-importer', icon: Smartphone, badge: 'Single & Bulk' },
-      { label: 'AI Content Generator', href: '/admin/ai-generator', icon: Sparkles, badge: 'AI' },
-      { label: 'Competitor Research', href: '/admin/price-research', icon: Search },
+      { label: 'Import by Category', href: '/admin/data-import', icon: Layers },
+      { label: 'Data Scraper', href: '/admin/data-scraper', icon: Layers },
+      { label: 'Comparisons', href: '/admin/comparisons', icon: ArrowRightLeft },
+      { label: 'Repair Posts', href: '/admin/draft-repair', icon: Wrench },
+      { label: 'Mobile Specs Importer', href: '/admin/specs-importer', icon: Smartphone },
+      { label: 'AI Content Generator', href: '/admin/ai-generator', icon: Sparkles },
+    ],
+  },
+  {
+    title: 'Prices',
+    icon: DollarSign,
+    items: [
       { label: 'Price Updates', href: '/admin/price-updates', icon: RefreshCw },
+      { label: 'Competitor Research', href: '/admin/price-research', icon: Search },
       { label: 'Search API Keys', href: '/admin/research-keys', icon: KeyRound },
-    ],
-  },
-  {
-    title: 'Product Catalog',
-    items: [
+      { label: 'Trusted Sources', href: '/admin/sources', icon: Link2 },
       { label: 'Products & Variants', href: '/admin/products', icon: Package },
       { label: 'Brands', href: '/admin/brands', icon: Building2 },
-      { label: 'Trusted Sources', href: '/admin/sources', icon: Link2 },
+      { label: 'Countries', href: '/admin/countries', icon: Globe },
+      { label: 'Currencies', href: '/admin/currencies', icon: DollarSign },
+      { label: 'Languages', href: '/admin/languages', icon: Languages },
     ],
   },
   {
-    title: 'SEO & Traffic',
+    title: 'SEO & Earnings',
+    icon: BarChart3,
     items: [
       { label: 'SEO Settings', href: '/admin/seo', icon: BarChart3 },
-      { label: 'Year Rollover', href: '/admin/settings/year-rollover', icon: CalendarClock, badge: 'Evergreen' },
+      { label: 'Year Rollover', href: '/admin/settings/year-rollover', icon: CalendarClock },
       { label: 'Permalinks', href: '/admin/settings/permalinks', icon: Link2 },
       { label: 'URL Redirects', href: '/admin/seo/redirects', icon: ArrowRightLeft },
-    ],
-  },
-  {
-    title: 'Monetization & Growth',
-    items: [
       { label: 'Ads Management', href: '/admin/ads', icon: Megaphone },
       { label: 'Affiliates', href: '/admin/affiliates', icon: Link2 },
       { label: 'Subscribers', href: '/admin/subscribers', icon: Users },
@@ -130,39 +133,22 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    title: 'Design & Structure',
+    title: 'Settings',
+    icon: Settings,
     items: [
-      { label: 'Themes & Templates', href: '/admin/templates', icon: Palette },
-      { label: 'Navigation Menus', href: '/admin/menus', icon: MenuIcon },
-      { label: 'Widget Areas', href: '/admin/widgets', icon: Layout },
-    ],
-  },
-  {
-    title: 'Localization & Global Data',
-    items: [
-      { label: 'Countries', href: '/admin/countries', icon: Globe },
-      { label: 'Languages', href: '/admin/languages', icon: Languages },
-      { label: 'Currencies', href: '/admin/currencies', icon: DollarSign },
+      { label: 'Users & Roles', href: '/admin/users', icon: UserCog },
+      { label: 'Site Settings', href: '/admin/settings', icon: Settings },
       { label: 'Scheduled Jobs', href: '/admin/scheduled-jobs', icon: Clock },
-    ],
-  },
-  {
-    title: 'Tools',
-    items: [
+      { label: 'Audit Logs', href: '/admin/audit-logs', icon: ScrollText },
       { label: 'Tools Dashboard', href: '/admin/tools', icon: Wrench },
       { label: 'Facebook Transcript', href: '/admin/tools/facebook-transcript', icon: Wrench },
       { label: 'YouTube Transcript', href: '/admin/tools/youtube-transcript', icon: Wrench },
     ],
   },
-  {
-    title: 'System',
-    items: [
-      { label: 'Users & Roles', href: '/admin/users', icon: UserCog },
-      { label: 'Site Settings', href: '/admin/settings', icon: Settings },
-      { label: 'Audit Logs', href: '/admin/audit-logs', icon: ScrollText },
-    ],
-  },
 ]
+
+/** pages that are opened from "Import by Category" keep the Data Import group open */
+const ALIASES: Record<string, string> = { '/admin/multi-source': '/admin/data-import', '/admin/laptop-import': '/admin/data-import' }
 
 export function AdminSidebar({ user }: AdminSidebarProps) {
   const pathname = usePathname()
@@ -179,6 +165,33 @@ export function AdminSidebar({ user }: AdminSidebarProps) {
     const next = !collapsed
     setCollapsed(next)
     localStorage.setItem('admin_sidebar_collapsed', String(next))
+  }
+
+  const current = ALIASES[pathname] || pathname
+  // the longest matching link wins, so "/admin/posts/new" does not also light up "All Posts"
+  const activeHref = navSections.flatMap((s) => s.items.map((i) => i.href)).filter((h) => current === h || current.startsWith(h + '/')).sort((a, b) => b.length - a.length)[0]
+  const activeGroup = navSections.find((s) => s.items.some((i) => i.href === activeHref))?.title || ''
+  const [open, setOpen] = React.useState(activeGroup)
+  React.useEffect(() => { if (activeGroup) setOpen(activeGroup) }, [activeGroup])
+
+  const linkTo = (item: NavItem, isActive: boolean, nested: boolean) => {
+    const Icon = item.icon
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={cn(
+          'group flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+          isActive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white',
+          collapsed ? 'justify-center px-0' : 'space-x-3',
+          nested && !collapsed && 'ml-4'
+        )}
+        title={collapsed ? item.label : undefined}
+      >
+        <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-white' : 'text-slate-400 group-hover:text-white')} />
+        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+      </Link>
+    )
   }
 
   const userInitials = user?.name
@@ -212,49 +225,35 @@ export function AdminSidebar({ user }: AdminSidebarProps) {
         </button>
       </div>
 
-      {/* Nav List */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6 scrollbar-thin scrollbar-thumb-slate-800">
-        {navSections.map((section) => (
-          <div key={section.title} className="space-y-1">
-            {!collapsed && (
-              <h4 className="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                {section.title}
-              </h4>
-            )}
-            {section.items.map((item) => {
-              const Icon = item.icon
-              const isActive =
-                item.href === '/admin'
-                  ? pathname === '/admin'
-                  : pathname === item.href || pathname.startsWith(item.href + '/')
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    'group flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white',
-                    collapsed ? 'justify-center px-0' : 'space-x-3'
-                  )}
-                  title={collapsed ? item.label : undefined}
-                >
-                  <Icon className={cn('h-5 w-5 shrink-0', isActive ? 'text-white' : 'text-slate-400 group-hover:text-white')} />
-                  {!collapsed && (
-                    <span className="flex-1 truncate">{item.label}</span>
-                  )}
-                  {!collapsed && item.badge && (
-                    <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300">
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              )
-            })}
-          </div>
-        ))}
+      {/* Nav List: the dashboard and five groups that open one at a time */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1 scrollbar-thin scrollbar-thumb-slate-800">
+        {linkTo(dashboard, pathname === '/admin', false)}
+        {navSections.map((section) => {
+          const GroupIcon = section.icon
+          const isOpen = open === section.title
+          return (
+            <div key={section.title} className="space-y-1">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                title={collapsed ? section.title : undefined}
+                onClick={() => {
+                  if (collapsed) { toggleCollapsed(); setOpen(section.title) } else setOpen(isOpen ? '' : section.title)
+                }}
+                className={cn(
+                  'flex w-full items-center rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-slate-800 hover:text-white',
+                  activeGroup === section.title ? 'text-white' : 'text-slate-300',
+                  collapsed ? 'justify-center px-0' : 'space-x-3'
+                )}
+              >
+                <GroupIcon className="h-5 w-5 shrink-0 text-slate-400" />
+                {!collapsed && <span className="flex-1 truncate text-left">{section.title}</span>}
+                {!collapsed && <ChevronRight className={cn('h-4 w-4 text-slate-500 transition-transform', isOpen && 'rotate-90')} />}
+              </button>
+              {isOpen && !collapsed && section.items.map((item) => linkTo(item, item.href === activeHref, true))}
+            </div>
+          )
+        })}
       </div>
 
       {/* User Footer */}

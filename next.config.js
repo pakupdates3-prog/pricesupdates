@@ -43,6 +43,7 @@ const nextConfig = {
     ]
   },
   experimental: {
+    instrumentationHook: true,
     serverComponentsExternalPackages: ['sharp', 'ioredis', 'bullmq', 'nodemailer'],
   },
 }

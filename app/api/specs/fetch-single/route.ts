@@ -22,6 +22,7 @@ import {
 import { crawlAndExtractProduct } from '@/lib/research/universal-search'
 import { generateAndStoreDeviceImage } from '@/lib/media/ai-image'
 import { generateStudioThumbnail, fetchDevicePhotosAndConvertToWebp } from '@/lib/media/thumbnail-generator'
+import { saveRealPhoto } from '@/lib/media/device-photo'
 import { createSlug } from '@/lib/utils'
 import { parseGsmarenaSpecs, normalizeGsmarenaSpecs, countRealSpecs } from '@/lib/specs/gsmarena'
 import { fetchLaptopSpecs, countRealLaptopSpecs } from '@/lib/specs/laptop'
@@ -156,6 +157,7 @@ export async function POST(req: Request) {
   const __auth = await requireStaff()
   if (!__auth.ok) return __auth.response
 
+
   try {
     const body = await req.json()
     const {
@@ -224,8 +226,11 @@ export async function POST(req: Request) {
 
     // If non-mobile or if user entered a custom product (laptop, battery, car, etc.),
     // run universal search across Google top 10 / top 20
-    if (category === 'laptops') {
-      const lp = await fetchLaptopSpecs(cleanModelName, specUrl || undefined)
+    if (category === 'laptops' && providedSpecs) {
+      // the Laptop Import page already read the real specs from a laptop page
+      Object.assign(rawSpecs, providedSpecs)
+    } else if (category === 'laptops') {
+      const lp =await fetchLaptopSpecs(cleanModelName, specUrl || undefined)
       Object.assign(rawSpecs, lp.specs)
       if (countRealLaptopSpecs(rawSpecs) < 4) {
         return NextResponse.json(
@@ -395,6 +400,9 @@ export async function POST(req: Request) {
     if (category !== 'celebrities' && !(dupOld && dupOld.featuredImageId)) {
       try {
         let hasRealPhoto = !!scrapedImage
+        // phones and laptops show their real photo only: nothing drawn or generated
+        const isDevice = category === 'mobile-phones' || category === 'laptops'
+        let realPhoto: { mediaId: string; url: string } | null = null
         if (category === 'mobile-phones' || category === 'laptops') {
           const devicePhotos = await fetchDevicePhotosAndConvertToWebp(
             scrapedTitle,
@@ -402,6 +410,9 @@ export async function POST(req: Request) {
             category,
             scrapedImage
           )
+          if (devicePhotos.hasRealPhotos) {
+            realPhoto = await saveRealPhoto(devicePhotos.frontUrl, createSlug(scrapedTitle), scrapedTitle, __auth.userId)
+          }
           if (devicePhotos.frontUrl) {
             hasRealPhoto = true
             tablesHtml = tablesHtml.replace(/assets\/phone\.png/g, devicePhotos.frontUrl)
@@ -445,7 +456,7 @@ export async function POST(req: Request) {
           }
         }
 
-        thumbnailResult = aiImage || await generateStudioThumbnail({
+        thumbnailResult = isDevice ? realPhoto : aiImage || await generateStudioThumbnail({
           title: scrapedTitle,
           slug: createSlug(scrapedTitle),
           category: categoryLabel,
@@ -558,7 +569,13 @@ ${nlpClusterHtml}
       })
     }
 
+    // Data Scraper: only completes posts that are already on the site, never creates one
+    if (body.onlyExisting) {
+      return NextResponse.json({ success: false, error: `"${scrapedTitle}" did not match a post on your site; nothing was saved.` }, { status: 409 })
+    }
+
     let savedPost: any = null
+    let otherSection = false
 
     if (saveToDb) {
       const categoryMap: Record<ProductCategory, { name: string; slug: string; description: string }> = {
@@ -699,7 +716,8 @@ ${nlpClusterHtml}
 
       // The category the admin picked in the importer wins: file the post there (and under its parents),
       // so a category-wise import ends up exactly in that category and nowhere else.
-      if (explicitCategory && typeof explicitCategory === 'string') {
+      // (not for the Laptop Import page, whose posts keep their brand folder: Laptops > HP)
+      if (explicitCategory && typeof explicitCategory === 'string' && !(explicitCategory === 'laptops' && providedSpecs)) {
         const picked = await prisma.category.findUnique({ where: { slug: explicitCategory } })
         if (picked) {
           const chain: string[] = [picked.id]
@@ -714,6 +732,33 @@ ${nlpClusterHtml}
           }
           categoryIdsToConnect.length = 0
           categoryIdsToConnect.push(...chain)
+        }
+      }
+
+      // Keep every item in its own section. Product detection falls back to "mobile-phones", so watches, home
+      // appliances and power products are recognised by name here. A category picked by the admin still wins.
+      // ("Galaxy Fit S5670" is a phone, so "Galaxy Fit" only counts when a number or "e" follows.)
+      const noPick = !explicitCategory || explicitCategory === 'mobile-phones'
+      const SECTIONS: Array<[string, RegExp]> = [
+        ['smartwatches', /\bwatch\b|smartwatch|\bgalaxy gear\b|\bgear (s\d?|fit|sport|live|2|neo)\b|\bgalaxy fit ?(\d|e)\b|\b(mi|smart|huawei|honor) band\b/i],
+        ['air-conditioner', /air ?condition|\b(split|window|inverter) ac\b|\bton (inverter )?ac\b/i],
+        ['refrigerator', /\brefrigerator\b|\bfridge\b|deep freezer/i],
+        ['washing-machine', /washing machine/i],
+        ['microwave', /\bmicrowave\b/i],
+        ['air-cooler', /\b(air|room) cooler\b/i],
+        ['water-dispenser', /water dispenser/i],
+        ['generator', /\bgenerator\b/i],
+        ['ups', /\bups\b(?! battery)/i],
+      ]
+      const section = noPick && ['mobile-phones', 'general', 'solar-power'].includes(category)
+        ? SECTIONS.find(([, re]) => re.test(scrapedTitle))?.[0]
+        : undefined
+      if (section) {
+        const target = await prisma.category.findUnique({ where: { slug: section }, select: { id: true, parentId: true } })
+        if (target) {
+          otherSection = true
+          categoryIdsToConnect.length = 0
+          categoryIdsToConnect.push(target.id, ...(target.parentId ? [target.parentId] : []))
         }
       }
 
@@ -815,7 +860,7 @@ ${nlpClusterHtml}
 
     // Comparisons for the new article (drafts unless both articles are published). Never blocks the import.
     let comparisonsMade = 0
-    if (savedPost && body.autoCompare !== false && (category === 'mobile-phones' || category === 'laptops')) {
+    if (savedPost && body.autoCompare !== false && !otherSection && (category === 'mobile-phones' || category === 'laptops')) {
       comparisonsMade = await autoCompareForPost(savedPost.id, __auth.userId, 3)
     }
 

@@ -10,6 +10,7 @@ import { sourceById, type SourceId } from '@/lib/multisource/sources'
 import { listBrands, scanBrand, sourceStatus, buildGroups, gatherPhone, modelKey, slugKey } from '@/lib/multisource/catalog'
 import { SourceBlocked, clearHostBlock } from '@/lib/multisource/http'
 import { checkIsDuplicate } from '@/lib/content/duplicate-detector'
+import { startJob, stopJob, publicJob } from '@/lib/multisource/auto-job'
 import { loadUpdates, recordUpdate, signatureOf, sigParts, loadSkipped, recordSkipped } from '@/lib/multisource/updates'
 import { countRealSpecs } from '@/lib/specs/gsmarena'
 
@@ -230,6 +231,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, items })
     }
 
+    // ── auto-import that runs inside the server (keeps going when the page is closed or the server restarts) ──
+    if (body.action === 'jobstatus') return NextResponse.json({ ok: true, job: publicJob() })
+    if (body.action === 'jobstop') { stopJob(); return NextResponse.json({ ok: true, job: publicJob() }) }
+    if (body.action === 'jobstart') {
+      const settings = {
+        sources: validIds(body.sources) as string[],
+        minSources: Math.max(1, Math.min(8, Number(body.minSources) || 3)),
+        brand: String(body.brand || '').toLowerCase().slice(0, 40),
+        maxTotal: Math.max(1, Math.min(100000, Number(body.maxTotal) || 300)),
+        gap: Math.max(1, Math.min(120, Number(body.gap) || 4)),
+        waitMin: Math.max(0, Math.min(240, Number(body.waitMin) || 0)),
+      }
+      const cookie = req.headers.get('cookie') || ''
+      const port = Number(new URL(req.url).port) || 3000
+      const r = startJob(settings, cookie, port)
+      return NextResponse.json({ ...r, job: publicJob() }, { status: r.ok ? 200 : 409 })
+    }
+
     // brands (first word of the model name) with how many phones are still not on the site
     if (body.action === 'brandlist') {
       const enabled = validIds(body.sources)
@@ -315,7 +334,7 @@ export async function POST(req: Request) {
       const res = await fetch(new URL('/api/specs/fetch-single', req.url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', cookie: req.headers.get('cookie') || '' },
-        body: JSON.stringify({ modelName: grp.name, specs: got.merged.specs, extraRows: got.extra.slice(0, 120), category: 'mobile-phones', status: 'DRAFT', sourceMode: 'BULK', forceOverwrite: false }),
+        body: JSON.stringify({ modelName: grp.name, specs: got.merged.specs, extraRows: got.extra.slice(0, 120), category: 'mobile-phones', status: 'DRAFT', sourceMode: 'BULK', forceOverwrite: false, onlyExisting: !!body.onlyExisting, imageUrl: got.image }),
       })
       const d = await res.json().catch(() => ({ error: 'Server error (' + res.status + ')' }))
       g.__msOnSite = undefined

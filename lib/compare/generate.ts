@@ -3,6 +3,7 @@ import { brandOf, Kind, KINDS, PARENT_CATEGORY, pairSlug } from './kinds'
 import { buildComparison, Device } from './build'
 import { parseSpecGroups } from './specs'
 import { hasLegacyFabrication } from '@/lib/specs/merge'
+import { laptopComparisonTitle } from './short-title'
 
 /** Brand/listing/roundup articles are not a single product, so they are never compared. */
 const LISTING = /(mobile\s+phone\s+prices|mobiles?\s*[-–:]\s|phone\s+prices|all\s+models|price\s+list|top\s+\d+|best\s+\w+\s+(phones|mobiles|laptops))/i
@@ -31,14 +32,16 @@ export async function ensureCategory(kind: Kind): Promise<string> {
   return cat.id
 }
 
-async function lightByCategories(slugs: string[], test?: (t: string) => boolean): Promise<Light[]> {
+async function lightByCategories(slugs: string[], test?: (t: string) => boolean, quick = false): Promise<Light[]> {
   const rows = await prisma.post.findMany({
     where: { categories: { some: { category: { slug: { in: slugs } } } } },
     select: { id: true, title: true, slug: true, status: true },
     orderBy: { title: 'asc' },
   })
   // articles that still contain the old generator's placeholder data are left out until they are repaired
-  const legacy = await prisma.post.findMany({
+  // `quick` (used while importing) skips this: it searches the full text of every post and takes minutes on a large
+  // site, while generatePair still refuses a placeholder article for each pair it actually builds
+  const legacy = quick ? [] : await prisma.post.findMany({
     where: {
       categories: { some: { category: { slug: { in: slugs } } } },
       OR: [...LEGACY_MARKERS.map((m) => ({ content: { contains: m } })), { content: { contains: 'src=""' } }],
@@ -53,9 +56,9 @@ async function lightByCategories(slugs: string[], test?: (t: string) => boolean)
     .filter((r) => !test || test(r.title))
 }
 
-export async function devicesOf(kind: Kind): Promise<{ a: Light[]; b: Light[] | null }> {
-  const a = await lightByCategories(kind.sources, kind.titleTest)
-  const b = kind.sourcesB ? await lightByCategories(kind.sourcesB, kind.titleTestB) : null
+export async function devicesOf(kind: Kind, quick = false): Promise<{ a: Light[]; b: Light[] | null }> {
+  const a = await lightByCategories(kind.sources, kind.titleTest, quick)
+  const b = kind.sourcesB ? await lightByCategories(kind.sourcesB, kind.titleTestB, quick) : null
   return { a, b }
 }
 
@@ -76,7 +79,7 @@ export interface PlannedPair { aId: string; bId: string; aTitle: string; bTitle:
  * Picks the pairs worth publishing: for every article a few close models of the same brand
  * (same series, nearest model number) and a few rivals from other brands. Any other pair can be added by hand.
  */
-export function planPairs(kind: Kind, devices: { a: Light[]; b: Light[] | null }, perDevice: number, skip: Set<string>): PlannedPair[] {
+export function planPairs(kind: Kind, devices: { a: Light[]; b: Light[] | null }, perDevice: number, skip: Set<string>, onlyId?: string): PlannedPair[] {
   const out = new Map<string, PlannedPair>()
   const add = (x: Light, y: Light, same: boolean) => {
     if (x.id === y.id) return
@@ -97,7 +100,9 @@ export function planPairs(kind: Kind, devices: { a: Light[]; b: Light[] | null }
   const list = devices.a
   const sameN = Math.ceil(perDevice / 2)
   const crossN = perDevice - sameN
-  for (const x of list) {
+  // For one new article only its own pairs are worked out: doing it for every article takes minutes of CPU on a
+  // site with thousands of phones, and the whole server waits meanwhile
+  for (const x of onlyId ? list.filter((d) => d.id === onlyId) : list) {
     const bx = brandOf(x.title)
     const nx = modelNumber(x.title)
     const sx = seriesLetter(x.title)
@@ -158,9 +163,25 @@ export async function generatePair(kind: Kind, aId: string, bId: string, mode: S
   const catId = await ensureCategory(kind)
   const featured = await prisma.post.findUnique({ where: { id: a.id }, select: { featuredImageId: true } })
 
+  // laptop comparisons are titled the way people search: "i7 Laptop 13th Gen <model> vs i5 Laptop ... <model>"
+  let title = built.title
+  let seoTitle = built.seoTitle
+  let focusKeyword = built.focusKeyword
+  if (kind.key.includes('laptop')) {
+    const cpu = (d: Device) => pc.find((p) => p.title === d.title)?.content.match(/Processor(?: model)?<\/th>\s*<td[^>]*>([^<]+)/)?.[1] || ''
+    title = laptopComparisonTitle({ title: a.title, processor: cpu(a) }, { title: b.title, processor: cpu(b) })
+    // two configurations of one model would get the same title: tell them apart by memory and storage
+    if (await prisma.post.findFirst({ where: { title }, select: { id: true } })) {
+      const size = (t: string) => (t.match(/\d+\s?(?:GB|TB)/gi) || []).slice(0, 2).join(' ')
+      title = `${title} (${[size(a.title), size(b.title)].filter(Boolean).join(' vs ')})`
+    }
+    seoTitle = `${title} | Pricesupdates`
+    focusKeyword = title.toLowerCase()
+  }
+
   const post = await prisma.post.create({
     data: {
-      title: built.title,
+      title,
       slug,
       content: built.html,
       excerpt: built.excerpt,
@@ -173,10 +194,10 @@ export async function generatePair(kind: Kind, aId: string, bId: string, mode: S
     select: { id: true },
   })
   const seo = await prisma.seoMetadata.create({
-    data: { entityType: 'POST', entityId: post.id, seoTitle: built.seoTitle, metaDescription: built.excerpt, focusKeyword: built.focusKeyword, robotsIndex: true, robotsFollow: true },
+    data: { entityType: 'POST', entityId: post.id, seoTitle, metaDescription: built.excerpt, focusKeyword, robotsIndex: true, robotsFollow: true },
   })
   await prisma.post.update({ where: { id: post.id }, data: { seoId: seo.id } })
-  return { ok: true, created: true, slug, status, title: built.title }
+  return { ok: true, created: true, slug, status, title }
 }
 
 /** Publishes comparison drafts whose two articles are both published now. Returns how many were published. */
@@ -209,9 +230,9 @@ export async function autoCompareForPost(postId: string, userId: string, perDevi
       if (!kind.sources.some((s) => cats.includes(s))) continue
       if (kind.titleTest && !kind.titleTest(post.title)) continue
       if (kind.sourcesB) continue
-      const dev = await devicesOf(kind)
+      const dev = await devicesOf(kind, true)
       const skip = await existingSlugs(kind)
-      const plan = planPairs(kind, { a: dev.a, b: null }, perDevice * 6, skip).filter((p) => p.aId === post.id || p.bId === post.id).slice(0, perDevice)
+      const plan = planPairs(kind, { a: dev.a, b: null }, perDevice, skip, post.id)
       for (const p of plan) {
         const r = await generatePair(kind, p.aId, p.bId, 'auto', userId)
         if (r.created) made++

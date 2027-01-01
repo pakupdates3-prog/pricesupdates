@@ -46,7 +46,7 @@ export async function GET(req: Request) {
 
   const stats = []
   for (const kind of KINDS) {
-    const dev = await devicesOf(kind)
+    const dev = await devicesOf(kind, true)
     const count = dev.a.length + (dev.b?.length || 0)
     const [draft, pub] = await Promise.all([
       prisma.post.count({ where: { status: 'DRAFT', categories: { some: { category: { slug: kind.categorySlug } } } } }),

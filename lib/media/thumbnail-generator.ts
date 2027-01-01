@@ -98,7 +98,7 @@ export async function fetchDevicePhotosAndConvertToWebp(
 
   for (const url of candidateFronts) {
     try {
-      const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 5000, headers: { 'User-Agent': 'Mozilla/5.0' } })
+      const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 20000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' } })
       if (res.status === 200 && res.data.length > 2000) {
         frontBuffer = Buffer.from(res.data)
         break
@@ -108,7 +108,7 @@ export async function fetchDevicePhotosAndConvertToWebp(
 
   for (const url of candidateBacks) {
     try {
-      const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 5000, headers: { 'User-Agent': 'Mozilla/5.0' } })
+      const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 20000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' } })
       if (res.status === 200 && res.data.length > 2000) {
         backBuffer = Buffer.from(res.data)
         break
