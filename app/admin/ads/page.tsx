@@ -37,6 +37,41 @@ export default function AdminAdsPage() {
   const [placements, setPlacements] = React.useState<any[]>([])
   const [loading, setLoading] = React.useState(true)
 
+  // AdSense account code (goes into <head> of every public page)
+  const [adsenseCode, setAdsenseCode] = React.useState('')
+  const [adsenseClient, setAdsenseClient] = React.useState('')
+  const [adsenseSaving, setAdsenseSaving] = React.useState(false)
+
+  React.useEffect(() => {
+    fetch('/api/admin/adsense')
+      .then((r) => r.json())
+      .then((d) => {
+        setAdsenseClient(d.client || '')
+        setAdsenseCode(d.client || '')
+      })
+      .catch(() => {})
+  }, [])
+
+  const saveAdsense = async () => {
+    setAdsenseSaving(true)
+    try {
+      const res = await fetch('/api/admin/adsense', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: adsenseCode }),
+      })
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.error || 'Could not save')
+      setAdsenseClient(d.client)
+      setAdsenseCode(d.client)
+      toast({ title: d.client ? 'AdSense code saved' : 'AdSense code removed', description: d.client, variant: 'success' })
+    } catch (err: any) {
+      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' })
+    } finally {
+      setAdsenseSaving(false)
+    }
+  }
+
   // Edit Dialog State
   const [editingPlacement, setEditingPlacement] = React.useState<any | null>(null)
   const [adName, setAdName] = React.useState('')
@@ -140,6 +175,32 @@ export default function AdminAdsPage() {
           with strict controls for popup/interstitial units to safeguard Core Web Vitals and SEO.
         </p>
       </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base font-semibold">Google AdSense account code</CardTitle>
+            <Badge variant={adsenseClient ? 'success' : 'secondary'} className="text-[10px]">
+              {adsenseClient ? 'ACTIVE' : 'NOT SET'}
+            </Badge>
+          </div>
+          <CardDescription className="text-xs">
+            Paste the code AdSense gives you to verify the site. It goes into the head of every public page, and /ads.txt is filled in too.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 pt-0">
+          <Textarea
+            rows={3}
+            value={adsenseCode}
+            onChange={(e) => setAdsenseCode(e.target.value)}
+            placeholder={'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-..."></script>'}
+            className="font-mono text-xs"
+          />
+          <Button size="sm" onClick={saveAdsense} disabled={adsenseSaving}>
+            {adsenseSaving ? 'Saving...' : 'Save AdSense code'}
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Grid of 14 Placements */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

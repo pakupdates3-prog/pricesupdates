@@ -5,6 +5,8 @@ import { Providers } from '@/components/providers'
 import { Toaster } from '@/components/ui/toaster'
 import { RecentlyViewedBar } from '@/components/frontend/recently-viewed'
 import prisma from '@/lib/db'
+import { AdsenseScript } from '@/components/adsense-script'
+import { ADSENSE_KEY, adsenseClientId } from '@/lib/adsense'
 import { VERIFICATION_ENGINES, CUSTOM_META_KEY, SEO_SETTING_KEYS, safeJson, type MetaTag } from '@/lib/seo-verification'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' })
@@ -66,9 +68,11 @@ export default async function RootLayout({
   children: React.ReactNode
 }) {
   let faviconUrl = '/logo-icon.svg'
+  let adsenseClient = ''
   try {
-    const fav = await prisma.setting.findUnique({ where: { key: 'site_favicon' } })
-    if (fav?.value) faviconUrl = fav.value
+    const rows = await prisma.setting.findMany({ where: { key: { in: ['site_favicon', ADSENSE_KEY] } } })
+    faviconUrl = rows.find((r) => r.key === 'site_favicon')?.value || faviconUrl
+    adsenseClient = adsenseClientId(rows.find((r) => r.key === ADSENSE_KEY)?.value)
   } catch {}
 
   return (
@@ -76,6 +80,7 @@ export default async function RootLayout({
       <head>
         <link rel="icon" href={faviconUrl} />
         <link rel="apple-touch-icon" href={faviconUrl} />
+        <AdsenseScript client={adsenseClient} />
       </head>
       <body className={`${inter.variable} font-sans antialiased`}>
         <Providers>
