@@ -107,9 +107,9 @@ export async function POST(req: Request) {
     let ogDescription = `Complete specifications, camera features, battery endurance, and verified retail prices for ${cleanTopic}.`
 
     if (resolvedCat === 'celebrities') {
-      excerpt = `Comprehensive 2026 net worth intelligence, annual salary, luxury real estate assets, and career wealth dossier for ${cleanTopic}.`
-      seoTitle = `${cleanTopic} Net Worth 2026, Salary & Financial Wealth Report`
-      metaDescription = `Explore ${cleanTopic}'s estimated net worth in USD & PKR/INR, annual earnings, real estate mansions, luxury cars, and source of wealth in 2026.`
+      excerpt = `Comprehensive ${new Date().getFullYear()} net worth intelligence, annual salary, luxury real estate assets, and career wealth dossier for ${cleanTopic}.`
+      seoTitle = `${cleanTopic} Net Worth ${new Date().getFullYear()}, Salary & Financial Wealth Report`
+      metaDescription = `Explore ${cleanTopic}'s estimated net worth in USD & PKR/INR, annual earnings, real estate mansions, luxury cars, and source of wealth in ${new Date().getFullYear()}.`
       ogTitle = `${cleanTopic} Net Worth & Financial Assets Profile`
       ogDescription = `Estimated net worth, annual salary, business assets, and complete financial intelligence for ${cleanTopic}.`
     } else if (resolvedCat === 'names') {

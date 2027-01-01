@@ -187,7 +187,7 @@ function getCategoryBrandingLabels(cat: ProductCategory): { badge: string; subti
     case 'celebrities':
       return {
         badge: 'WORLDWIDE WEALTH REPORT',
-        subtitle: 'Verified 2026 Net Worth, Salary & Career Assets',
+        subtitle: `Verified ${new Date().getFullYear()} Net Worth, Salary & Career Assets`,
       }
     case 'laptops':
       return {
@@ -266,7 +266,7 @@ function getCategoryGraphicSvg(cat: ProductCategory, title: string): string {
       <text x="210" y="162" font-family="-apple-system, sans-serif" font-size="28" font-weight="900" fill="#020617" text-anchor="middle">★</text>
       <text x="210" y="220" font-family="-apple-system, sans-serif" font-size="12" font-weight="700" fill="#fbbf24" letter-spacing="2" text-anchor="middle">OFFICIAL WEALTH DOSSIER</text>
       <text x="210" y="255" font-family="-apple-system, sans-serif" font-size="20" font-weight="800" fill="#f8fafc" text-anchor="middle">${cleanTitle.slice(0, 22)}</text>
-      <text x="210" y="285" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#94a3b8" text-anchor="middle">Verified 2026 Net Worth &amp; Assets</text>
+      <text x="210" y="285" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#94a3b8" text-anchor="middle">Verified ${new Date().getFullYear()} Net Worth &amp; Assets</text>
       <rect x="90" y="315" width="240" height="42" rx="21" fill="url(#goldShine)"/>
       <text x="210" y="342" font-family="-apple-system, sans-serif" font-size="13" font-weight="800" fill="#020617" text-anchor="middle">👑 VIP WEALTH INTELLIGENCE</text>
     </svg>`

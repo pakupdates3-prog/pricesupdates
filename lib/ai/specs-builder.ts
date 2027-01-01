@@ -531,7 +531,7 @@ export function buildSpecsFromRaw(
       dimensions: rawSpecs['Dimensions'] || '4440 x 1695 x 1495 mm',
       weight: rawSpecs['Kerb Weight'] || '1090 kg',
       colors: rawSpecs['Colors'] || 'Taffeta White, Crystal Black Pearl, Lunar Silver, Urban Titanium',
-      launchAnnounced: rawSpecs['Model Year'] || '2025 / 2026 Model',
+      launchAnnounced: rawSpecs['Model Year'] || 'Latest model',
       launchStatus: 'Bookings Open / Ready Delivery',
       priceLocal: localItem.amountFormatted,
       priceUsd: usdItem.amountFormatted,
@@ -558,7 +558,7 @@ export function buildSpecsFromRaw(
       weight: rawSpecs['Dry Weight'] || '100 kg',
       dimensions: rawSpecs['Dimensions'] || '1912 x 735 x 1013 mm',
       colors: rawSpecs['Colors'] || 'Red, Black, Blue',
-      launchAnnounced: rawSpecs['Model Year'] || '2025 / 2026 Model',
+      launchAnnounced: rawSpecs['Model Year'] || 'Latest model',
       launchStatus: 'Available at Authorized Dealerships',
       priceLocal: localItem.amountFormatted,
       priceUsd: usdItem.amountFormatted,
@@ -691,7 +691,7 @@ export function generateQuickHighlightsBarHtml(
     heroPrimaryPrice = specs.priceUsd || '$150 Million'
     heroSecondaryLabel = 'In PKR:'
     heroSecondaryPrice = specs.priceLocal || 'PKR 41.5 Billion'
-    complianceBadge = '✓ Verified 2026 Wealth Intelligence'
+    complianceBadge = `✓ Verified ${new Date().getFullYear()} Wealth Intelligence`
 
     badge1 = { label: 'Net Worth ($)', value: specs.netWorthUsd || '$150 Million', color: 'emerald' }
     badge2 = { label: 'PKR Worth', value: specs.netWorthPkr || 'PKR 41.5B', color: 'blue' }
@@ -730,7 +730,7 @@ export function generateQuickHighlightsBarHtml(
     heroPrimaryPrice = specs.buffetRate || 'PKR 3,250 + Tax'
     heroSecondaryLabel = 'Cost for 2:'
     heroSecondaryPrice = specs.costForTwo || 'PKR 5,000'
-    complianceBadge = '✓ 2026 Verified Menu Tariff'
+    complianceBadge = `✓ ${new Date().getFullYear()} Verified Menu Tariff`
 
     badge1 = { label: 'Buffet Rate', value: specs.buffetRate || 'PKR 3,250', color: 'emerald' }
     badge2 = { label: 'Cost for Two', value: specs.costForTwo || 'PKR 4,500', color: 'blue' }

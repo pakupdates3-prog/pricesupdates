@@ -558,7 +558,7 @@ export function buildTemplateReplacements(
     replacements['headline_scope_variant_dates_or_estimate_basis'] =
       `Official ex-factory invoice price in Pakistan for latest model year (${currentDate}).`
     replacements['make'] = topic.split(' ')[0] || 'Toyota / Honda / Suzuki'
-    replacements['model_year'] = '2026 Model Year'
+    replacements['model_year'] = 'Latest model'
     replacements['variant'] = 'Standard / Top-Tier Fully Loaded Trim'
     replacements['body_type'] = 'Sedan / Crossover SUV / Hatchback'
     replacements['fuel_type'] = 'Petrol / Hybrid (HEV)'
@@ -646,7 +646,7 @@ export function buildTemplateReplacements(
     replacements['headline_scope_variant_dates_or_estimate_basis'] =
       `Ex-factory retail price in Pakistan for latest model release (${currentDate}).`
     replacements['brand'] = topic.split(' ')[0] || 'Atlas Honda / Yamaha / Suzuki'
-    replacements['model_year'] = '2026 Model Year'
+    replacements['model_year'] = 'Latest model'
     replacements['variant'] = 'Self-Start / Kick-Start Standard'
     replacements['engine_type'] = '4-Stroke Single Cylinder Air-Cooled OHC/OHV'
     replacements['displacement_cc'] = specs.engineCapacity || '124 cc / 149 cc'

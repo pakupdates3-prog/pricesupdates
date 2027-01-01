@@ -119,9 +119,9 @@ const BULK_CATEGORY_PRESETS: Record<string, { label: string; topics: string[] }>
   'Cars': {
     label: 'PakWheels Cars',
     topics: [
-      'Toyota Corolla Cross 2026',
-      'Honda Civic RS Turbo 2026',
-      'Hyundai Tucson AWD 2026',
+      `Toyota Corolla Cross ${new Date().getFullYear()}`,
+      `Honda Civic RS Turbo ${new Date().getFullYear()}`,
+      `Hyundai Tucson AWD ${new Date().getFullYear()}`,
       'Kia Sportage Black Edition',
       'Suzuki Swift GLX CVT',
     ],
@@ -129,7 +129,7 @@ const BULK_CATEGORY_PRESETS: Record<string, { label: string; topics: string[] }>
   'Bikes': {
     label: 'Bikes & Motorcycles',
     topics: [
-      'Yamaha YBR 125G 2026',
+      `Yamaha YBR 125G ${new Date().getFullYear()}`,
       'Honda CB 150F',
       'Suzuki GS 150 SE',
       'Honda CG 125 Special Edition',
@@ -139,7 +139,7 @@ const BULK_CATEGORY_PRESETS: Record<string, { label: string; topics: string[] }>
   'Celebrity Net Worth': {
     label: 'Celebrity Net Worth',
     topics: [
-      'Shah Rukh Khan Net Worth 2026',
+      `Shah Rukh Khan Net Worth ${new Date().getFullYear()}`,
       'Salman Khan Net Worth',
       'Cristiano Ronaldo Net Worth',
       'Elon Musk Net Worth',
@@ -150,7 +150,7 @@ const BULK_CATEGORY_PRESETS: Record<string, { label: string; topics: string[] }>
     label: 'Baby & Islamic Names',
     topics: [
       'Top Islamic Baby Boy Names with Meaning',
-      'Modern Islamic Baby Girl Names 2026',
+      `Modern Islamic Baby Girl Names ${new Date().getFullYear()}`,
       'Lucky Quranic Names for Boys',
       'Unique Muslim Baby Names with Urdu Meaning',
     ],
@@ -1679,7 +1679,7 @@ export default function AiGeneratorPage() {
                         category === 'Celebrity Net Worth'
                           ? 'e.g. Shah Rukh Khan'
                           : category === 'Cars'
-                            ? 'e.g. Toyota Corolla Cross 2026'
+                            ? `e.g. Toyota Corolla Cross ${new Date().getFullYear()}`
                             : category === 'Laptops'
                               ? 'e.g. MacBook Pro M4'
                               : category === 'Baby & Islamic Names'

@@ -344,7 +344,7 @@ export function generateMultiCountryPricesTableHtml(
           22 Global Markets Audited
         </span>
         <span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:9999px; padding:4px 12px; font-size:11px; font-weight:700;">
-          Updated October 2026
+          Updated ${new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
         </span>
       </div>
     </div>

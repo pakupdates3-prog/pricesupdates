@@ -119,7 +119,11 @@ export function isCategoryAutoRollEnabled(
  * A year in the product's own name ("iPad Pro 13 (2025)", "Galaxy A7 2018") is left alone.
  */
 function rollYears(text: string, currentYear: number): string {
-  return text.replace(/\b(price|prices|rates?|worth|salary|best|top|guide|list|latest|updated)\b([^()<>]*?)\b(20[12]\d)\b(?!\))/gi, (m, word, between, year) => {
+  // "2025 Price List of ..."
+  const t = text.replace(/^(\s*)(20[12]\d)(?=\s+(?:price|prices|rates?|best|top|guide|list|latest)\b)/i, (m, space, year) =>
+    parseInt(year, 10) >= 2015 && parseInt(year, 10) < currentYear ? `${space}${currentYear}` : m
+  )
+  return t.replace(/\b(price|prices|rates?|worth|salary|best|top|guide|list|latest|updated)\b([^()<>]*?)\b(20[12]\d)\b(?!\))/gi, (m, word, between, year) => {
     const n = parseInt(year, 10)
     return n >= 2015 && n < currentYear ? `${word}${between}${currentYear}` : m
   })
@@ -136,7 +140,7 @@ export function resolveTitleWithYear(
   config: YearRolloverConfig = DEFAULT_YEAR_ROLLOVER_CONFIG
 ): string {
   if (!rawTitle) return ''
-  const currentYear = config.currentYear || new Date().getFullYear()
+  const currentYear = new Date().getFullYear()
 
   // Always replace explicit {year} or [year] placeholders
   let resolved = rawTitle
@@ -165,7 +169,7 @@ export function resolveContentWithYear(
   config: YearRolloverConfig = DEFAULT_YEAR_ROLLOVER_CONFIG
 ): string {
   if (!htmlContent) return ''
-  const currentYear = config.currentYear || new Date().getFullYear()
+  const currentYear = new Date().getFullYear()
 
   // Replace explicit tokens
   let resolved = htmlContent

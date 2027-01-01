@@ -728,7 +728,7 @@ ${nlpClusterHtml}
       let excerpt = `${scrapedTitle} official price, release details, and complete specifications with 22-country benchmark analysis.`
 
       if (category === 'celebrities') {
-        seoTitle = `${scrapedTitle} Net Worth, Salary & Wealth Intelligence 2026 | Pricesupdates`
+        seoTitle = `${scrapedTitle} Net Worth, Salary & Wealth Intelligence ${new Date().getFullYear()} | Pricesupdates`
         excerpt = `${scrapedTitle} verified net worth, salary, annual income, luxury assets, and global 22-currency wealth comparison.`
       } else if (category === 'names') {
         seoTitle = `${scrapedTitle} Name Meaning in Urdu & English, Lucky Number & Origin | Pricesupdates`

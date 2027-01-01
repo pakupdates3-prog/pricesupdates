@@ -58,7 +58,7 @@ export const COMPREHENSIVE_CATEGORY_HIERARCHIES: CategoryTreeItem[] = [
       { name: 'Bollywood Celebrities', slug: 'bollywood-celebrities', description: 'Bollywood star net worth, movie fees, real estate, and assets' },
       { name: 'Pakistani Celebrities', slug: 'pakistani-celebrities', description: 'Pakistani actors, singers, and celebrity net worth, age, and bio' },
       { name: 'World Richest Actors', slug: 'world-richest-actors', description: 'World richest actors and actresses net worth ranking' },
-      { name: 'Top 100 Richest Celebrities 2026', slug: 'top-100-richest-celebrities', description: 'Forbes and Bloomberg verified top 100 celebrity billionaire lists' },
+      { name: 'Top 100 Richest Celebrities', slug: 'top-100-richest-celebrities', description: 'Forbes and Bloomberg verified top 100 celebrity billionaire lists' },
       { name: 'Athletes & Sports Stars', slug: 'athletes-sports-net-worth', description: 'Football, Cricket, NBA, and Tennis star net worth & salaries' },
       { name: 'Business Billionaires', slug: 'business-billionaires', description: 'Tech founders, CEO salaries, and global billionaire net worth' },
     ],

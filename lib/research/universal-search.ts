@@ -31,7 +31,7 @@ const DEFAULT_USER_AGENT =
 function getSearchQueryForCategory(cleanQuery: string, category?: ProductCategory): string {
   switch (category) {
     case 'celebrities':
-      return `${cleanQuery} net worth salary career age wealth 2026`
+      return `${cleanQuery} net worth salary career age wealth ${new Date().getFullYear()}`
     case 'names':
       return `${cleanQuery} name meaning in urdu english lucky number origin religion`
     case 'hotels':
