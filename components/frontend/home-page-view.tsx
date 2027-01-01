@@ -8,6 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { cookies, headers } from 'next/headers'
 import { getMarketConfig } from '@/lib/localization/country-context'
+import { getPricePages } from '@/lib/price/pakistan-pages'
+import { PriceLinks } from '@/components/price-pages/pakistan-price-view'
 
 interface HomePageViewProps {
   countryCode?: string
@@ -140,6 +142,11 @@ export async function HomePageView({ countryCode: propCountryCode, previewDrafts
     ? `Rechercher Samsung Galaxy S25, prix des mobiles en France...`
     : `Search Samsung Galaxy S25, iPhone 16 price in ${placeName}...`
 
+  // price-range and brand pages are for Pakistan only; pages that are still (almost) empty are not linked
+  const pk = countryCode === 'PK' ? await getPricePages().catch(() => null) : null
+  const pkRanges = pk?.ranges.filter((p) => p.indexable) || []
+  const pkBrands = pk?.brands.filter((p) => p.indexable) || []
+
   const countryQuery = `?country=${countryCode.toLowerCase()}`
   const postHref = (p: HomePost) => `/posts/${p.slug}${countryQuery}`
 
@@ -239,6 +246,13 @@ export async function HomePageView({ countryCode: propCountryCode, previewDrafts
               ))}
             </div>
           </nav>
+        )}
+
+        {(pkRanges.length > 0 || pkBrands.length > 0) && (
+          <div className="container mx-auto max-w-7xl space-y-6 px-4 sm:px-6 py-8 border-b border-border">
+            <PriceLinks title="Mobile Price in Pakistan by range" pages={pkRanges} />
+            <PriceLinks title="Mobile Price in Pakistan by brand" pages={pkBrands} />
+          </div>
         )}
 
         {home.sections.length === 0 && (

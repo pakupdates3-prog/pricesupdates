@@ -4,6 +4,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import type { Metadata } from 'next'
 import prisma from '@/lib/db'
+import { requireStaff } from '@/lib/require-admin'
+import { detectProductCategory } from '@/lib/ai/specs-builder'
+import { postCanonicalPath } from '@/lib/seo/post-canonical'
 import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
 import { AdBanner } from '@/components/frontend/ad-banner'
@@ -20,12 +23,15 @@ interface BlogPageProps {
 export async function generateMetadata({ params, searchParams }: BlogPageProps): Promise<Metadata> {
   const post = await prisma.post.findUnique({
     where: { slug: params.slug },
-    include: { seo: true, featuredImage: true },
+    include: { seo: true, featuredImage: true, categories: { include: { category: true } } },
   })
 
   if (!post) return { title: 'Article Not Found | Pricesupdates Blog' }
 
   const seo = post.seo
+  const live = post.status === 'PUBLISHED'
+  // the same post is also at /posts/...: that address is the one for search engines
+  const single = post.content.startsWith('<!--cmp:') || detectProductCategory(post.title, post.categories[0]?.category?.slug) === 'restaurants'
   const title = seo?.seoTitle || post.title
   const description = seo?.metaDescription || post.excerpt || ''
 
@@ -34,11 +40,11 @@ export async function generateMetadata({ params, searchParams }: BlogPageProps):
     description,
     keywords: [seo?.focusKeyword, ...((seo?.secondaryKeywords as string[] | null) || [])].filter(Boolean) as string[],
     robots: {
-      index: true,
-      follow: true,
+      index: live,
+      follow: live,
     },
     alternates: {
-      canonical: seo?.canonicalUrl || `/blog/${post.slug}`,
+      canonical: seo?.canonicalUrl || postCanonicalPath(post.slug, single),
     },
     openGraph: {
       title: seo?.ogTitle || title,
@@ -63,6 +69,12 @@ export default async function SingleBlogPage({ params, searchParams }: BlogPageP
 
   if (!post) {
     notFound()
+  }
+
+  // Drafts and other unpublished posts are private: only a signed-in admin/editor can open them (to preview)
+  if (post.status !== 'PUBLISHED') {
+    const staff = await requireStaff().catch(() => ({ ok: false as const }))
+    if (!staff.ok) notFound()
   }
 
   const readingTime = estimateReadingTime(post.content)
