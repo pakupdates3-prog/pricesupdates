@@ -17,7 +17,7 @@ import { InteractivePostEnhancer } from '@/components/frontend/interactive-post-
 import { RecentlyViewedBar } from '@/components/frontend/recently-viewed'
 import { GlobalCountrySwitcher } from '@/components/frontend/global-country-switcher'
 import { getMarketConfig, COUNTRIES_LIST } from '@/lib/localization/country-context'
-import { realPrices } from '@/lib/price/real-price'
+import { realPrices, withoutEstimates } from '@/lib/price/real-price'
 import { getShopPrices } from '@/lib/shop-prices/store'
 import { requireStaff } from '@/lib/require-admin'
 import { detectProductCategory } from '@/lib/ai/specs-builder'
@@ -388,7 +388,7 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
             post={{
               ...post,
               title: cleanModel,
-              content: resolveContentWithYear(post.content, categorySlugs),
+              content: resolveContentWithYear(showsShopPrice && !price ? withoutEstimates(post.content) : post.content, categorySlugs),
             }}
             category={category}
             market={market}

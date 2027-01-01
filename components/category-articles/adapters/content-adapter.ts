@@ -2,7 +2,17 @@ import * as cheerio from 'cheerio'
 import { ProductCategory, detectProductCategory } from '@/lib/ai/specs-builder'
 import { MarketConfig } from '@/lib/localization/country-context'
 import { ParsedCategoryData } from '../types'
-import { compactFacts, glanceFacts } from './compact-facts'
+import { compactFacts, glanceFacts, isEmptyValue } from './compact-facts'
+
+/** "comes with a TFT display, the unknown chipset, unknown of RAM, a Li-Ion battery battery." -> only what is known */
+function tidyIntro(text: string): string {
+  return text
+    .replace(/,?\s*the\s+(?:unknown|unspecified|n\/a)?\s*chipset(?=[,.])/gi, '')
+    .replace(/,\s*(?:unknown|unspecified|n\/a)?\s*of RAM(?=[,.])/gi, '')
+    .replace(/,\s*an?\s+(?:unknown|unspecified|n\/a)\s+battery(?=[,.])/gi, '')
+    .replace(/\bbattery battery\b/gi, 'battery')
+    .replace(/\s*It was announced in (?:Not announced yet|unknown|unspecified|n\/a)\./gi, '')
+}
 import { splitSpecGroups } from './spec-groups'
 
 /**
@@ -59,10 +69,11 @@ export function adaptPostToCategoryData(
   })
 
   // 4. Extract Short Info
-  const shortInfo =
+  const shortInfo = tidyIntro(
     $('#short-info p').first().text().trim() ||
     $('#short-info').text().replace(/Short info/i, '').trim() ||
     $('.intro p').first().text().trim()
+  )
 
   // 5. Extract Specifications Groups
   const specGroups: Array<{ title: string; rows: Array<{ label: string; value: string }> }> = []
@@ -72,7 +83,7 @@ export function adaptPostToCategoryData(
     $(el).find('table tr').each((_, tr) => {
       const th = $(tr).find('th').text().trim()
       const td = $(tr).find('td').text().trim()
-      if (th && td) {
+      if (th && !isEmptyValue(td)) {
         rows.push({ label: th, value: td })
       }
     })
@@ -87,7 +98,7 @@ export function adaptPostToCategoryData(
     $('#specifications table tr, .spec-table tr').each((_, tr) => {
       const th = $(tr).find('th').text().trim()
       const td = $(tr).find('td').text().trim()
-      if (th && td) {
+      if (th && !isEmptyValue(td)) {
         generalRows.push({ label: th, value: td })
       }
     })

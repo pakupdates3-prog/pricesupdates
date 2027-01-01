@@ -1,3 +1,4 @@
+import * as cheerio from 'cheerio'
 import { GLOBAL_MARKETS } from '@/lib/price/global-prices'
 import type { PostPrices } from '@/lib/shop-prices/store'
 
@@ -12,6 +13,16 @@ export interface RealPrice { text: string; amount: number; note: string }
 
 const LISTED = /The listed price of [\s\S]{1,400}? in Pakistan is <strong>(PKR ([\d,]+)(?: to PKR [\d,]+)?)<\/strong>/
 const REPORTED = /class="price-number">\s*(PKR ([\d,]+))\s*<\/strong>\s*<span[^>]*>\s*Reported local price/
+
+/** The article's own price box and country price table hold estimates; they must not reach the page's data either */
+export function withoutEstimates(content: string): string {
+  const $ = cheerio.load(content, null, false)
+  $('.price-panel, #worldwide, #pta-approval, #pta-prices').remove()
+  // the "International Prices (22 Countries)" table and the questions that quote an amount
+  $('div.my-8').filter((_, el) => /International Prices \(/.test($(el).text())).remove()
+  $('details').filter((_, el) => /PKR\s?\d[\d,]{3,}/.test($(el).text())).remove()
+  return $.html()
+}
 
 export function realPrices(content: string, category: string, shop: PostPrices | null): Record<string, RealPrice> {
   const out: Record<string, RealPrice> = {}

@@ -191,45 +191,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     })
   }
 
-  if (posts.length === 0) {
-    const allMatching = await prisma.post.findMany({
-      where: {
-        status: 'PUBLISHED',
-        ...(isMobile
-          ? {
-              OR: [
-                { categories: { some: { category: { slug: { in: ['mobile-phones', 'mobiles', 'smartphones'] } } } } },
-                { title: { contains: 'Samsung' } },
-                { title: { contains: 'Xiaomi' } },
-                { title: { contains: 'Galaxy' } },
-                { title: { contains: 'iPhone' } },
-              ],
-            }
-          : isGenerator
-          ? {
-              OR: [
-                { title: { contains: 'Generator' } },
-                { content: { contains: 'kVA' } },
-              ],
-            }
-          : isSolar
-          ? {
-              OR: [
-                { title: { contains: 'Solar' } },
-                { title: { contains: 'Inverter' } },
-              ],
-            }
-          : {}),
-      },
-      include: {
-        featuredImage: true,
-        categories: { include: { category: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 60,
-    })
-    posts = allMatching
-  }
+  // A category without published posts stays empty: posts of other categories are never shown in it
 
   // 4. Filter posts based on active searchParams
   const activeBrand = searchParams?.brand?.toLowerCase()

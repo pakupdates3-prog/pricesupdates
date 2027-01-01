@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio'
 import { splitGroupsBy } from '@/components/category-articles/adapters/spec-groups'
+import { isEmptyValue } from '@/components/category-articles/adapters/compact-facts'
 
 const CMP_THEME = `<style>
 .cmp h2{color:#0f172a;font-weight:800;letter-spacing:-.01em}
@@ -24,6 +25,23 @@ const CMP_THEME = `<style>
 .cmp details{border-color:#dbeafe}
 .cmp summary{color:#1e3a8a}
 </style>`
+
+/** Values that say nothing become a dash; a row with nothing on either side is left out. */
+function dropEmptyRows(html: string): string {
+  try {
+    const $ = cheerio.load(html, null, false)
+    $('.cmp-scroll tbody tr').each((_, tr) => {
+      const tds = $(tr).find('td')
+      if (!tds.length) return
+      const empty = tds.toArray().filter((td) => isEmptyValue($(td).text()))
+      if (empty.length === tds.length) $(tr).remove()
+      else empty.forEach((td) => void $(td).text('—'))
+    })
+    return $.html()
+  } catch {
+    return html
+  }
+}
 
 /** Turns the generated \"More specifications\" table of a comparison into proper sections (Network, Launch, Display ...). */
 function restructureComparisonSpecs(html: string): string {
@@ -64,7 +82,7 @@ function restructureComparisonSpecs(html: string): string {
 
 /** Adds the two phone names as column headings above each specification section of a generated comparison. */
 export function themeComparison(html: string): string {
-  html = restructureComparisonSpecs(html)
+  html = dropEmptyRows(restructureComparisonSpecs(html))
   const names = Array.from(html.matchAll(/<div class="cmp-card">[\s\S]*?<a href="[^"]*">([^<]+)<\/a>/g)).map((m) => m[1])
   let out = html
   if (names.length >= 2) {

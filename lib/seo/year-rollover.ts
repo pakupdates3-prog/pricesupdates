@@ -115,6 +115,17 @@ export function isCategoryAutoRollEnabled(
 }
 
 /**
+ * Rolls only a year that dates the article ("Price in Pakistan 2025", "Net Worth 2025").
+ * A year in the product's own name ("iPad Pro 13 (2025)", "Galaxy A7 2018") is left alone.
+ */
+function rollYears(text: string, currentYear: number): string {
+  return text.replace(/\b(price|prices|rates?|worth|salary|best|top|guide|list|latest|updated)\b([^()<>]*?)\b(20[12]\d)\b(?!\))/gi, (m, word, between, year) => {
+    const n = parseInt(year, 10)
+    return n >= 2015 && n < currentYear ? `${word}${between}${currentYear}` : m
+  })
+}
+
+/**
  * Resolves a title with the current year if the category permits auto-rolling.
  * E.g. "Shah Rukh Khan Net Worth 2025" -> "Shah Rukh Khan Net Worth 2026"
  * Supports explicit {year} tokens as well.
@@ -142,21 +153,7 @@ export function resolveTitleWithYear(
     return resolved
   }
 
-  // Regex to match past years (from 2020 up to currentYear - 1)
-  // For example, if currentYear is 2026, it matches 2020, 2021, 2022, 2023, 2024, 2025
-  // If currentYear is 2027, it matches 2020 through 2026
-  const pastYearsPattern = new RegExp(`\\b(20[12][0-9])\\b`, 'g')
-
-  resolved = resolved.replace(pastYearsPattern, (matchedYear) => {
-    const num = parseInt(matchedYear, 10)
-    // Only roll forward if the year is strictly less than currentYear
-    if (num >= 2015 && num < currentYear) {
-      return String(currentYear)
-    }
-    return matchedYear
-  })
-
-  return resolved
+  return rollYears(resolved, currentYear)
 }
 
 /**
@@ -184,18 +181,8 @@ export function resolveContentWithYear(
     return resolved
   }
 
-  // Replace past years in headings and emphasis tags (e.g. <h2>...2025...</h2> -> 2026)
-  const pastYearsPattern = new RegExp(`\\b(20[12][0-9])\\b`, 'g')
-
-  resolved = resolved.replace(pastYearsPattern, (matchedYear) => {
-    const num = parseInt(matchedYear, 10)
-    if (num >= 2018 && num < currentYear) {
-      return String(currentYear)
-    }
-    return matchedYear
-  })
-
-  return resolved
+  // Headings only: years in the text and the tables are facts (launch dates, model years)
+  return resolved.replace(/(<(h[1-4]|summary)\b[^>]*>)([\s\S]*?)(<\/\2>)/gi, (_, open, _tag, text, close) => open + rollYears(text, currentYear) + close)
 }
 
 /**

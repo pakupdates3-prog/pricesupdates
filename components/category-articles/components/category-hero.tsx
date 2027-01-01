@@ -1,5 +1,5 @@
 import React from 'react'
-import { Calendar, Smartphone, Cpu, MemoryStick, HardDrive, BatteryFull, Camera, Zap } from 'lucide-react'
+import { Calendar, Smartphone, Cpu, MemoryStick, HardDrive, BatteryFull, Camera, Zap, Monitor } from 'lucide-react'
 import { ProductCategory } from '@/lib/ai/specs-builder'
 
 function factIcon(label: string) {
@@ -13,6 +13,7 @@ function factIcon(label: string) {
   else if (l.includes('storage')) icon = <HardDrive className={cls} />
   else if (l.includes('battery')) icon = <BatteryFull className={cls} />
   else if (l.includes('camera')) icon = <Camera className={cls} />
+  else if (l.includes('graphic')) icon = <Monitor className={cls} />
   else if (l.includes('charg')) icon = <Zap className={cls} />
   return icon ? <i className="fact-icon">{icon}</i> : null
 }
