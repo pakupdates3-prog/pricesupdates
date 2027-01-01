@@ -27,6 +27,8 @@ interface CategoryHeroProps {
   imageWide?: boolean
   headlinePrice?: string
   priceLabel?: string
+  /** no shop price for this country: the text is shown plainly, without a badge */
+  priceMissing?: boolean
   isEstimated?: boolean
   isVerified?: boolean
   facts: Array<{ label: string; value: string }>
@@ -43,6 +45,7 @@ export function CategoryHero({
   imageWide = false,
   headlinePrice,
   priceLabel = 'Official Price in ' + country,
+  priceMissing = false,
   isEstimated = false,
   isVerified = true,
   facts = [],
@@ -66,7 +69,7 @@ export function CategoryHero({
                 <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {priceLabel || 'Estimated Personal Net Worth'}
                 </span>
-                <strong className="price-number">{headlinePrice}</strong>
+                <strong className={priceMissing ? 'block text-xl font-bold text-slate-600 dark:text-slate-300' : 'price-number'}>{headlinePrice}</strong>
                 <span className="inline-flex items-center ml-2 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
                   {isVerified ? 'Verified Valuation' : 'Estimated Valuation'}
                 </span>
@@ -86,12 +89,14 @@ export function CategoryHero({
             )}
 
             <div className="flex flex-wrap gap-3 mt-6">
+              {!priceMissing && (
               <a
                 href="#worldwide"
                 className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition"
               >
                 View Wealth Breakdown
               </a>
+              )}
               <a
                 href="#specifications"
                 className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-5 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-slate-50 transition"
@@ -171,7 +176,8 @@ export function CategoryHero({
                 <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {priceLabel}
                 </span>
-                <strong className="price-number">{headlinePrice}</strong>
+                <strong className={priceMissing ? 'block text-xl font-bold text-slate-600 dark:text-slate-300' : 'price-number'}>{headlinePrice}</strong>
+                {!priceMissing && (
                 <span
                   className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold ${
                     isVerified
@@ -179,8 +185,9 @@ export function CategoryHero({
                       : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
                   }`}
                 >
-                  {isVerified ? '✓ Verified Retail' : 'Estimated'}
+                  {isVerified ? '✓ Shop price' : 'Estimated'}
                 </span>
+                )}
               </div>
             )}
 
@@ -197,12 +204,14 @@ export function CategoryHero({
             )}
 
             <div className="flex flex-wrap gap-2.5 mt-5">
+              {!priceMissing && (
               <a
                 href="#worldwide"
                 className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition"
               >
                 View Prices
               </a>
+              )}
               <a
                 href="#specifications"
                 className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-slate-50 transition"
@@ -247,7 +256,9 @@ export function CategoryHero({
                     ? 'Motorcycle Specs & Ownership Guide'
                     : category === 'solar-power'
                       ? 'Solar Energy Equipment & Rates'
-                      : 'Industrial Pump Technical Specs'}
+                      : category === 'water-pumps'
+                        ? 'Industrial Pump Technical Specs'
+                        : 'Specifications & Price'}
           </p>
 
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-4">
@@ -259,7 +270,8 @@ export function CategoryHero({
               <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {priceLabel}
               </span>
-              <strong className="price-number">{headlinePrice}</strong>
+              <strong className={priceMissing ? 'block text-xl font-bold text-slate-600 dark:text-slate-300' : 'price-number'}>{headlinePrice}</strong>
+              {!priceMissing && (
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold ${
                   isVerified
@@ -269,6 +281,7 @@ export function CategoryHero({
               >
                 {isVerified ? '✓ Verified' : 'Estimated'}
               </span>
+              )}
             </div>
           )}
 
@@ -285,12 +298,14 @@ export function CategoryHero({
           )}
 
           <div className="flex flex-wrap gap-2.5 mt-5">
+            {!priceMissing && (
             <a
               href="#worldwide"
               className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition"
             >
               {category === 'restaurants' ? 'View Menu Prices' : 'View Rates'}
             </a>
+            )}
             <a
               href="#specifications"
               className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-slate-50 transition"

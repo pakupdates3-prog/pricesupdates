@@ -40,14 +40,22 @@ export function CategoryArticleRenderer({
   // Parse and adapt content to typed category structure
   const data: ParsedCategoryData = useMemo(() => {
     const d = adaptPostToCategoryData(post, category, market)
-    // Outside Pakistan the article's Pakistan-only parts (PKR price table, PTA tax) are replaced by the visitor's own country price
-    if (heroPrice && String(countryCode || '').toUpperCase() !== 'PK') {
-      d.priceBreakdown = {
-        title: heroPrice.label,
-        subtitle: heroPrice.note,
-        rows: [{ component: 'Starting price', price: heroPrice.amount, scope: heroPrice.verified ? 'Current shop price' : 'Estimated: reference price converted at a fixed rate', status: heroPrice.verified ? 'Verified' : 'Estimated' }],
+    if (heroPrice) {
+      // the article's own price table holds estimates for many countries: show this country's shop price, or nothing
+      d.priceBreakdown = heroPrice.available
+        ? {
+            title: heroPrice.label,
+            subtitle: heroPrice.note,
+            rows: [{ component: 'Starting price', price: heroPrice.amount, scope: 'Current shop price', status: 'Verified' }],
+          }
+        : undefined
+      if (!heroPrice.available || String(countryCode || '').toUpperCase() !== 'PK') d.ptaBreakdown = undefined
+      if (!heroPrice.available) {
+        // questions and guide sections that quote an amount would bring the estimate back
+        const quotesPrice = (x: unknown) => /(?:PKR|Rs\.?|INR|AED|USD|\$|₹|€|£)\s?\d[\d,]{2,}/.test(JSON.stringify(x))
+        d.faqs = d.faqs?.filter((x) => !quotesPrice(x))
+        d.editorialSections = d.editorialSections?.filter((x) => !quotesPrice(x))
       }
-      d.ptaBreakdown = undefined
     }
     return d
   }, [post, category, market, heroPrice, countryCode])
@@ -154,6 +162,7 @@ export function CategoryArticleRenderer({
           headlinePrice={heroPrice?.amount || data.headlinePrice}
           priceLabel={heroPrice?.label || data.priceLabel}
           isEstimated={data.isEstimated}
+          priceMissing={heroPrice ? !heroPrice.available : false}
           isVerified={heroPrice ? heroPrice.verified : data.isVerified}
           facts={data.facts}
         />

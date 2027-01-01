@@ -17,8 +17,8 @@ import { InteractivePostEnhancer } from '@/components/frontend/interactive-post-
 import { RecentlyViewedBar } from '@/components/frontend/recently-viewed'
 import { GlobalCountrySwitcher } from '@/components/frontend/global-country-switcher'
 import { getMarketConfig, COUNTRIES_LIST } from '@/lib/localization/country-context'
-import { buildGlobalPricesMatrix, GLOBAL_MARKETS } from '@/lib/price/global-prices'
-import { getShopPrices, applyShopPrices } from '@/lib/shop-prices/store'
+import { realPrices } from '@/lib/price/real-price'
+import { getShopPrices } from '@/lib/shop-prices/store'
 import { requireStaff } from '@/lib/require-admin'
 import { detectProductCategory } from '@/lib/ai/specs-builder'
 import { CategoryArticleRenderer } from '@/components/category-articles/category-article-renderer'
@@ -37,42 +37,6 @@ function getCleanModelTitle(title: string): string {
       ''
     )
     .trim()
-}
-
-function localizeHtmlContent(
-  html: string,
-  targetIso: string,
-  targetPriceFormatted: string,
-  targetCountryName: string
-): string {
-  if (!html) return ''
-  if (targetIso === 'PK') return html // Pakistan remains in its native template
-
-  let modified = html
-
-  // 1. Replace main headline title / country name in headings and text
-  modified = modified.replace(/Price in Pakistan/gi, `Price in ${targetCountryName}`)
-  modified = modified.replace(/in Pakistan/gi, `in ${targetCountryName}`)
-
-  // 2. Replace PKR price values with target local price (e.g. PKR 249,999 -> Rp 19,200,000)
-  modified = modified.replace(/(?:PKR|Rs\.?)\s*[\d,]+(?:\.\d+)?/gi, targetPriceFormatted)
-
-  // 3. Replace Pakistan PTA tax table/container with localized tax & warranty notice
-  const localTaxNotice = `
-    <div style="margin:24px 0; padding:18px 24px; border-radius:16px; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af;">
-      <div style="font-weight:800; font-size:14px; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-        <span>✓ Official ${targetCountryName} Retail Rates &amp; Warranty</span>
-      </div>
-      <p style="margin:0; font-size:12.5px; color:#3b82f6; line-height:1.6;">
-        All figures listed for ${targetCountryName} reflect official regional distributor quotes with applicable local sales taxes (VAT/PPN) and authorized warranty coverage.
-      </p>
-    </div>
-  `
-
-  modified = modified.replace(/<div[^>]*class="[^"]*pta-tax[^"]*"[^>]*>[\s\S]*?<\/div>/gi, localTaxNotice)
-  modified = modified.replace(/<table[^>]*>[\s\S]*?PTA\s+(?:Tax|Approval)[\s\S]*?<\/table>/gi, localTaxNotice)
-
-  return modified
 }
 
 export async function generateMetadata({ params, searchParams }: PostPageProps): Promise<Metadata> {
@@ -166,7 +130,7 @@ export async function generateMetadata({ params, searchParams }: PostPageProps):
     ? `Discover ${cleanModel} official net worth, annual salary, luxury car collection, real estate assets, and verified career earnings.`
     : category === 'names'
     ? `Explore ${cleanModel} name meaning, origin, lucky number, personality traits, and cultural history.`
-    : `Check latest ${cleanModel} price in ${market.name} in ${market.currency} (${market.currencySymbol}). Verified camera, battery, display specifications, and ${market.name} retail rates.`
+    : `Check latest ${cleanModel} price in ${market.name} in ${market.currency} (${market.currencySymbol}) with full specifications.`
 
   // Generate hreflang alternates for all supported countries (Google International SEO, skipped for single-branch restaurants)
   const languages: Record<string, string> = {}
@@ -314,29 +278,13 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
     )
   }
 
-  // Calculate 25+ Worldwide Rates Matrix
-  const matrix = buildGlobalPricesMatrix(post.content, cleanModel)
-  // real shop prices (Admin > Price Updates) replace the estimate for the countries they were read for; any problem here is ignored
-  try {
-    const shopPrices = await getShopPrices(post.id)
-    if (shopPrices) applyShopPrices(matrix, shopPrices)
-  } catch { /* keep the estimated list */ }
-  const activeCountryItem =
-    matrix.find((p) => p.isoCode === countryCode || p.code === market.currency) || matrix[0]
-
-  // Build price mapping for quick display inside Global Change modal
-  const pricesByCountry: Record<string, string> = {}
-  matrix.forEach((p) => {
-    if (p.isoCode) pricesByCountry[p.isoCode] = p.amountFormatted
-  })
-
-  // Localize HTML Content strictly to the selected country (Mobile57 1-Page 1-Country rule)
-  const localizedContent = localizeHtmlContent(
-    post.content,
-    countryCode,
-    activeCountryItem.amountFormatted,
-    market.name
-  )
+  // Only prices that came from a shop are shown; a country without one says "Price not available"
+  const shopPrices = await getShopPrices(post.id).catch(() => null)
+  const prices = realPrices(post.content, category, shopPrices)
+  const price = prices[countryCode]
+  const pricesByCountry: Record<string, string> = Object.fromEntries(Object.entries(prices).map(([iso, p]) => [iso, p.text]))
+  // these have their own kind of price (fare, menu, salary...) in the article
+  const showsShopPrice = !isSingleCountry && !['cars', 'bikes'].includes(category)
 
   // Fetch rival devices from the same category for comparison widget
   const categoryIds = post.categories.map((c) => c.categoryId)
@@ -368,19 +316,11 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: `${cleanModel} (${market.name})`,
-    description: post.excerpt || post.seo?.metaDescription || `${cleanModel} official specifications and verified price in ${market.name}`,
+    description: post.excerpt || post.seo?.metaDescription || `${cleanModel} specifications and price in ${market.name}`,
     image: post.featuredImage?.url ? [post.featuredImage.url] : [],
-    offers: {
-      '@type': 'Offer',
-      price: activeCountryItem.amount,
-      priceCurrency: market.currency,
-      availability: 'https://schema.org/InStock',
-      priceValidUntil: '2026-12-31',
-      seller: {
-        '@type': 'Organization',
-        name: `Authorized ${market.name} Retail Network`,
-      },
-    },
+    ...(price
+      ? { offers: { '@type': 'Offer', price: price.amount, priceCurrency: shopPrices?.countries?.[countryCode]?.currency || market.currency, url: `/posts/${post.slug}?country=${countryCode.toLowerCase()}` } }
+      : {}),
   }
 
   return (
@@ -433,7 +373,8 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
               currentFlag={market.flag}
               currentCurrency={market.currency}
               currentSymbol={market.currencySymbol}
-              currentLocalPrice={activeCountryItem.amountFormatted}
+              currentLocalPrice={price?.text}
+              priceMissing={showsShopPrice && !price}
               postSlug={post.slug}
               pricesByCountry={pricesByCountry}
             />
@@ -453,8 +394,8 @@ export default async function SinglePostPage({ params, searchParams }: PostPageP
             market={market}
             countryCode={countryCode}
             heroPrice={
-              (category === 'mobile-phones' || category === 'laptops') && activeCountryItem?.amountFormatted
-                ? { amount: activeCountryItem.amountFormatted, label: `Price in ${market.name}`, verified: /Official/.test(activeCountryItem.status || ''), note: activeCountryItem.marketNote }
+              showsShopPrice
+                ? { amount: price?.text || 'Price not available', label: `Price in ${market.name}`, available: !!price, verified: !!price, note: price?.note }
                 : undefined
             }
           />

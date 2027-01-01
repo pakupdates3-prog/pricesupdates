@@ -21,6 +21,8 @@ interface GlobalCountrySwitcherProps {
   currentCurrency: string
   currentSymbol: string
   currentLocalPrice?: string
+  /** there is no shop price for this country */
+  priceMissing?: boolean
   postSlug?: string
   /** open the chosen country's own home page (/pk, /in): for pages whose address already is one country */
   toCountryHome?: boolean
@@ -34,6 +36,7 @@ export function GlobalCountrySwitcher({
   currentCurrency,
   currentSymbol,
   currentLocalPrice,
+  priceMissing = false,
   postSlug,
   toCountryHome = false,
   pricesByCountry = {},
@@ -79,39 +82,37 @@ export function GlobalCountrySwitcher({
 
   return (
     <>
-      {/* Top Prominent Bar (Mobile57 Style) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 via-card to-muted/20 shadow-xs">
-        <div className="flex items-center space-x-2.5">
-          <span className="text-xl sm:text-2xl">{currentFlag}</span>
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
-              <Globe2 className="h-3.5 w-3.5 text-primary" />
-              <span>Viewing Market Price for:</span>
-            </div>
-            <div className="text-sm font-extrabold text-foreground flex items-center gap-2">
+      {/* Country and price: large, so a visitor sees at once which country's price this is */}
+      <div className="flex flex-col gap-4 rounded-2xl border-2 border-primary/40 bg-primary/5 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-background text-2xl font-bold sm:h-16 sm:w-16 sm:text-3xl" aria-hidden="true">
+            {currentFlag}
+          </span>
+          <div className="min-w-0 space-y-1">
+            <div className="text-sm font-medium text-muted-foreground">{currentLocalPrice || priceMissing ? 'Price in' : 'Showing prices for'}</div>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xl font-extrabold leading-tight text-foreground sm:text-2xl">
               <span>{currentCountryName}</span>
-              <Badge variant="outline" className="text-[10px] font-mono font-bold bg-primary/10 text-primary border-primary/30">
-                {currentCurrency} ({currentSymbol})
+              <Badge variant="outline" className="border-primary/30 bg-primary/10 text-xs font-bold text-primary">
+                {currentCurrency === currentSymbol ? currentCurrency : `${currentCurrency} (${currentSymbol})`}
               </Badge>
-              {currentLocalPrice && (
-                <span className="hidden sm:inline-block text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                  • {currentLocalPrice}
-                </span>
-              )}
             </div>
+            {currentLocalPrice && (
+              <div className="flex flex-wrap items-baseline gap-x-2 text-2xl font-extrabold leading-tight text-emerald-700 dark:text-emerald-400 sm:text-3xl">
+                <span>{currentLocalPrice}</span>
+              </div>
+            )}
+            {priceMissing && <div className="text-lg font-bold leading-tight text-muted-foreground">Price not available</div>}
           </div>
         </div>
 
-        {/* Global Change Trigger Button */}
         <Button
           type="button"
-          size="sm"
           onClick={() => setOpen(true)}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs h-9 px-4 rounded-xl shadow-xs flex items-center gap-2"
+          className="flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground hover:bg-primary/90 sm:w-auto"
         >
-          <Globe2 className="h-3.5 w-3.5" />
-          <span>Global Change</span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+          <Globe2 className="h-5 w-5" />
+          <span>Change Country</span>
+          <ChevronDown className="h-4 w-4 opacity-80" />
         </Button>
       </div>
 
