@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/components/ui/use-toast'
 import { formatCurrency } from '@/lib/utils'
 import { ShopPricesPanel } from '@/components/admin/shop-prices-panel'
+import { FixPricesPanel } from '@/components/admin/fix-prices-panel'
 
 /** The first price tool: it only builds SAMPLE numbers (random +5,000 / -3,000), not real shop prices. Kept folded away. */
 function LegacyPriceCheck() {
@@ -337,6 +338,7 @@ export default function PriceUpdatesPage() {
         <h1 className="text-2xl font-bold">Price Updates</h1>
         <p className="text-sm text-muted-foreground">Current shop prices, country by country. Specs are the same everywhere; the price a visitor sees follows their country and currency.</p>
       </div>
+      <FixPricesPanel />
       <ShopPricesPanel />
       <details className="rounded-md border p-3 text-sm">
         <summary className="cursor-pointer font-medium text-muted-foreground">Old tool (sample numbers only, not real prices) - open only if you want to look</summary>

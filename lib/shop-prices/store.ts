@@ -58,6 +58,27 @@ export async function upsertShopPrice(postId: string, country: string, currency:
   return { status: previous === sum.amount ? 'unchanged' : 'saved', previous, amount: sum.amount }
 }
 
+/** Sets all shops of one country at once (one write). Shops read earlier that are older than 30 days are dropped. */
+export async function setCountryShops(postId: string, country: string, currency: string, entries: ShopEntry[], existing: PostPrices | null | undefined): Promise<number> {
+  const cc = country.toUpperCase()
+  const data: PostPrices = existing ? JSON.parse(JSON.stringify(existing)) : { countries: {}, history: [] }
+  const old = data.countries[cc]
+  const fresh = Date.now() - 30 * 24 * 3600e3
+  const keep = old && old.currency === currency ? old.shops.filter((s) => !entries.some((e) => e.host === s.host) && Date.parse(s.at) > fresh) : []
+  const shops = [...entries, ...keep]
+  const sum = summarize(shops)
+  const at = entries[0].at
+  data.countries[cc] = { currency, ...sum, shops, updatedAt: at }
+  if (old?.amount !== sum.amount) data.history = [...(data.history || []), { at, country: cc, amount: sum.amount }].slice(-40)
+  const value = JSON.stringify(data)
+  await prisma.setting.upsert({
+    where: { key: keyOf(postId) },
+    update: { value },
+    create: { key: keyOf(postId), value, group: 'shop-prices', description: 'Real shop prices per country' },
+  })
+  return sum.amount
+}
+
 /** used by the post page: put the stored shop prices into the worldwide price list (in place) */
 export function applyShopPrices(matrix: CountryPriceItem[], real: PostPrices): void {
   for (const [cc, p] of Object.entries(real.countries || {})) {

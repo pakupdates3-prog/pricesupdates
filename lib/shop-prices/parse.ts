@@ -12,16 +12,25 @@ const TOKENS: Record<string, string> = {
   CAD: 'CA\\$|C\\$|\\$|CAD', AUD: 'A\\$|AU\\$|\\$|AUD', BDT: '৳|BDT|Tk\\.?', JPY: '¥|JPY|円', KRW: '₩|KRW', TRY: '₺|TRY|TL', BRL: 'R\\$|BRL',
   MYR: 'RM|MYR', THB: '฿|THB', PHP: '₱|PHP', SGD: 'S\\$|SGD|\\$', NGN: '₦|NGN', ZAR: 'R|ZAR', EGP: 'E£|EGP|LE', KES: 'KSh|KES|Ksh',
   VND: '₫|VND', IDR: 'Rp\\.?|IDR', MXN: 'MX\\$|MXN|\\$', PLN: 'zł|PLN', RUB: '₽|RUB', QAR: 'QAR|QR', KWD: 'KD|KWD', OMR: 'OMR|RO',
-  LKR: 'Rs\\.?|LKR', NPR: 'Rs\\.?|NPR|रू', CNY: '¥|CNY|RMB|元', HKD: 'HK\\$|HKD', NZD: 'NZ\\$|NZD|\\$', CHF: 'CHF|Fr\\.?', SEK: 'SEK|kr', NOK: 'NOK|kr', DKK: 'DKK|kr',
+  LKR: 'Rs\\.?|LKR', NPR: 'Rs\\.?|NPR|रू', CNY: '¥|CNY|RMB|元', HKD: 'HK\\$|HKD', NZD: 'NZ\\$|NZD|\\$', ARS: '\\$|ARS', CHF: 'CHF|Fr\\.?', SEK: 'SEK|kr', NOK: 'NOK|kr', DKK: 'DKK|kr',
+}
+
+/** "1,31,999" · "5 328,42" · "1.299,00" · "349,90" · "4.999.000" -> number: only 1-2 digits after the last mark are cents */
+export function toAmount(raw: string): number {
+  const num = raw.trim().replace(/[.,' ]+$/, '')
+  const dec = num.match(/[.,](\d{1,2})$/)
+  const whole = (dec ? num.slice(0, -dec[0].length) : num).replace(/\D/g, '')
+  return Number(whole + (dec ? '.' + dec[1] : '')) || 0
 }
 
 /** the numbers (as plain numbers) written next to a currency sign/code of this currency */
 export function pricesIn(text: string, currency: string): number[] {
   const tok = TOKENS[currency.toUpperCase()] || currency.toUpperCase()
-  const num = '(\\d{1,3}(?:[,.\\s\\u00a0]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)'
+  // 1,31,999 (Indian grouping), 131,999 / 1.299,00, or a plain number
+  const num = '(\\d{1,2}(?:,\\d{2})+,\\d{3}(?:\\.\\d{1,2})?|\\d{1,3}(?:[,.\\s\\u00a0]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)'
   // sign before the amount (Rs 54,495 / $999); a code or sign AFTER the amount only where that is normal (1.299 € / 999 USD)
   const tok2 = tok.split('|').filter((t) => (/^[A-Za-z]{3}$/.test(t) && t === t.toUpperCase()) || /^(€|₺|₫|円|元|₽|zł)$/.test(t)).join('|')
-  const re = new RegExp(`(?:(?:${tok})\\s*${num})` + (tok2 ? `|(?:${num}\\s*(?:${tok2})(?![A-Za-z]))` : ''), 'gi')
+  const re = new RegExp(`(?:(?<![A-Za-z])(?:${tok})\\s*${num})` + (tok2 ? `|(?:${num}\\s*(?:${tok2})(?![A-Za-z]))` : ''), 'gi')
   const out: number[] = []
   let m: RegExpExecArray | null
   while ((m = re.exec(text))) {
@@ -31,10 +40,7 @@ export function pricesIn(text: string, currency: string): number[] {
     const before = text.slice(Math.max(0, m.index - 24), m.index).toLowerCase()
     const after = text.slice(m.index + m[0].length, m.index + m[0].length + 14).toLowerCase()
     if (/(emi|month|installment|instalment|advance|down\s?payment|save|off|discount)/.test(before) || /(\/\s?m|per month|\/mo|a month|off)/.test(after)) continue
-    let s = raw.replace(/[\s\u00a0]/g, '')
-    if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.') // 1.299,00
-    else s = s.replace(/,/g, '')
-    const n = parseFloat(s)
+    const n = toAmount(raw)
     if (Number.isFinite(n) && n > 0) out.push(n)
   }
   return out
