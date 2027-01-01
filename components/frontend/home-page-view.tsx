@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { cookies, headers } from 'next/headers'
 import { getMarketConfig } from '@/lib/localization/country-context'
+import { GlobalCountrySwitcher } from '@/components/frontend/global-country-switcher'
 import { getPricePages } from '@/lib/price/pakistan-pages'
 import { PriceLinks } from '@/components/price-pages/pakistan-price-view'
 
@@ -39,7 +40,7 @@ function PostImage({ post, eager, className }: { post: HomePost; eager?: boolean
   )
 }
 
-function Section({ sec, href, first, place }: { sec: HomeSection; href: (p: HomePost) => string; first: boolean; place: string }) {
+function Section({ sec, href, first, place, query }: { sec: HomeSection; href: (p: HomePost) => string; first: boolean; place: string; query: string }) {
   const columns = sec.layout === 'six' ? 'grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 lg:grid-cols-4'
   return (
     <section id={sec.slug} aria-labelledby={`${sec.slug}-title`} className="scroll-mt-24 py-8 border-b border-border">
@@ -50,7 +51,7 @@ function Section({ sec, href, first, place }: { sec: HomeSection; href: (p: Home
             {sec.heading}
             {!/Comparisons|Upcoming/.test(sec.label) && <span className="hidden sm:inline text-sm font-medium text-muted-foreground">– Prices in {place}</span>}
           </h2>
-          {sec.link && <Link href={`/categories/${sec.slug}`} className="shrink-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
+          {sec.link && <Link href={`/categories/${sec.slug}${query}`} className="shrink-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1">
             All {sec.label} <ArrowRight className="h-3.5 w-3.5" />
           </Link>}
         </div>
@@ -235,6 +236,17 @@ export async function HomePageView({ countryCode: propCountryCode, previewDrafts
           </div>
         </section>
 
+        <div className="container mx-auto max-w-7xl px-4 sm:px-6 pt-4">
+          <GlobalCountrySwitcher
+            toCountryHome
+            currentCountryCode={countryCode}
+            currentCountryName={placeName}
+            currentFlag={market.flag}
+            currentCurrency={market.currency}
+            currentSymbol={market.currencySymbol}
+          />
+        </div>
+
         {/* Quick links to the sections below */}
         {home.sections.length > 1 && (
           <nav aria-label="Categories on this page" className="border-b border-border">
@@ -266,7 +278,7 @@ export async function HomePageView({ countryCode: propCountryCode, previewDrafts
         {home.sections.map((sec, i) => (
           <div key={sec.slug}>
             {isUs && sec.slug === 'mobile-phones' && <p className="container mx-auto max-w-7xl px-4 sm:px-6 pt-6 text-sm font-semibold text-primary">Mobile Prices in USA</p>}
-            <Section sec={sec} href={postHref} first={i === 0} place={placeName} />
+            <Section sec={sec} href={postHref} first={i === 0} place={placeName} query={countryQuery} />
             {i === 2 && (
               <div className="container mx-auto max-w-7xl px-4">
                 <AdBanner placement="homepage-ad" />
@@ -287,7 +299,7 @@ export async function HomePageView({ countryCode: propCountryCode, previewDrafts
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
               {categoryCards.map((cat) => (
-                <Link key={cat.href} href={cat.href} className="group rounded-xl border border-border bg-card p-3 text-center hover:border-primary/50 hover:shadow-md transition">
+                <Link key={cat.href} href={cat.href.startsWith('/categories/') ? cat.href + countryQuery : cat.href} className="group rounded-xl border border-border bg-card p-3 text-center hover:border-primary/50 hover:shadow-md transition">
                   <div className="text-2xl mb-1" aria-hidden="true">{cat.icon}</div>
                   <h3 className="font-semibold text-xs group-hover:text-primary transition">{cat.name}</h3>
                 </Link>

@@ -26,7 +26,9 @@ import {
   Search,
   Tag,
 } from 'lucide-react'
-import { getMarketConfig, MARKETS } from '@/lib/localization/country-context'
+import { getMarketConfig, COUNTRIES_LIST } from '@/lib/localization/country-context'
+import { findCountryBySlug, hreflangFor } from '@/lib/localization/country-seo'
+import { GlobalCountrySwitcher } from '@/components/frontend/global-country-switcher'
 
 interface CategoryPageProps {
   params: { slug: string }
@@ -36,7 +38,17 @@ interface CategoryPageProps {
     ram?: string
     capacity?: string
     fuel?: string
+    country?: string
   }
+}
+
+/**
+ * The country in the address wins (a visitor from Google sees the country that was searched, wherever they are);
+ * without one the visitor's own country is used.
+ */
+function countryOf(searchParams?: { country?: string }) {
+  const asked = typeof searchParams?.country === 'string' ? findCountryBySlug(searchParams.country)?.code : undefined
+  return { asked, code: (asked || cookies().get('user_country')?.value || headers().get('x-user-country') || 'PK').toUpperCase() }
 }
 
 const MOBILE_BRANDS = [
@@ -84,11 +96,14 @@ const SOLAR_INVERTERS = [
   { label: '10 kW / 12 kW (Three Phase Net Metering)', slug: '10-12kw' },
 ]
 
-export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
-  const cookieStore = cookies()
-  const headerStore = headers()
-  const countryCode = cookieStore.get('user_country')?.value || headerStore.get('x-user-country') || 'PK'
-  const market = getMarketConfig(countryCode)
+export async function generateMetadata({ params, searchParams }: CategoryPageProps): Promise<Metadata> {
+  const { code } = countryOf(searchParams)
+  const market = getMarketConfig(code)
+  // one address per country, each naming the others
+  const alternates = {
+    canonical: `/categories/${params.slug}?country=${code.toLowerCase()}`,
+    languages: Object.fromEntries(COUNTRIES_LIST.map((c) => [hreflangFor(c.code), `/categories/${params.slug}?country=${c.code.toLowerCase()}`])),
+  }
 
   const isMobile = ['mobile-phones', 'mobiles', 'smartphones'].includes(params.slug)
   if (isMobile) {
@@ -96,7 +111,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
       title: `${market.labels.mobileTitle} - ${market.name} Price Index | Pricesupdates`,
       description: `Explore verified mobile phone prices in ${market.name} across Samsung, Apple, Xiaomi, Vivo, Oppo. Local ${market.currency} rates and 22-country global price benchmarks.`,
       robots: { index: true, follow: true },
-      alternates: { canonical: `/categories/${params.slug}` },
+      alternates,
     }
   }
 
@@ -106,7 +121,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
     title: `${name} Prices & Rates in ${market.name} | Pricesupdates`,
     description: `Verified market rates, technical specifications, and buyer guides for ${name} in ${market.name}.`,
     robots: { index: true, follow: true },
-    alternates: { canonical: `/categories/${params.slug}` },
+    alternates,
   }
 }
 
@@ -116,11 +131,11 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const isGenerator = ['generators', 'generators-ups', 'power'].includes(slug)
   const isSolar = ['solar-power', 'solar', 'solar-panels'].includes(slug)
 
-  // 1. Read Country Context from Cookie or Geo-Header
-  const cookieStore = cookies()
-  const headerStore = headers()
-  const countryCode = cookieStore.get('user_country')?.value || headerStore.get('x-user-country') || 'PK'
+  // 1. Country: from the address, otherwise the visitor's own
+  const { asked, code: countryCode } = countryOf(searchParams)
   const market = getMarketConfig(countryCode)
+  // someone looking at a chosen country stays in it when they open a phone, a brand or a filter
+  const keep = (url: string) => (asked ? `${url}${url.includes('?') ? '&' : '?'}country=${asked.toLowerCase()}` : url)
 
   // 2. Fetch category record with parent and children
   const category = await prisma.category.findUnique({
@@ -142,16 +157,6 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             where: { isActive: true },
           },
           _count: { select: { posts: true } },
-        },
-      },
-      posts: {
-        include: {
-          post: {
-            include: {
-              featuredImage: true,
-              categories: { include: { category: true } },
-            },
-          },
         },
       },
     },
@@ -184,11 +189,6 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       orderBy: { createdAt: 'desc' },
       take: 60,
     })
-  }
-
-  // Fallback: If no posts directly linked, check fallback keywords or category posts relation
-  if (posts.length === 0 && category) {
-    posts = category.posts.map((cp) => cp.post).filter((p) => p.status === 'PUBLISHED')
   }
 
   if (posts.length === 0) {
@@ -281,7 +281,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             {category?.parent && (
               <>
                 <ChevronRight className="h-3 w-3" />
-                <Link href={`/categories/${category.parent.slug}`} className="hover:text-foreground">
+                <Link href={keep(`/categories/${category.parent.slug}`)} className="hover:text-foreground">
                   {category.parent.name}
                 </Link>
               </>
@@ -289,6 +289,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             <ChevronRight className="h-3 w-3" />
             <span className="text-foreground font-semibold">{categoryName}</span>
           </nav>
+
+          <GlobalCountrySwitcher
+            currentCountryCode={countryCode}
+            currentCountryName={market.name}
+            currentFlag={market.flag}
+            currentCurrency={market.currency}
+            currentSymbol={market.currencySymbol}
+          />
 
           {/* ================= HERO SECTION (DYNAMICALLY ADAPTED BY COUNTRY) ================= */}
           {isMobile ? (
@@ -329,8 +337,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 </span>
                 <BrandGrid
                   tiles={[
-                    { name: market.labels.allBrands, href: `/categories/${slug}`, active: !activeBrand },
-                    ...MOBILE_BRANDS.map((b) => ({ name: b.name, href: `/categories/${slug}?brand=${b.slug}`, active: activeBrand === b.slug })),
+                    { name: market.labels.allBrands, href: keep(`/categories/${slug}`), active: !activeBrand },
+                    ...MOBILE_BRANDS.map((b) => ({ name: b.name, href: keep(`/categories/${slug}?brand=${b.slug}`), active: activeBrand === b.slug })),
                   ]}
                 />
               </div>
@@ -397,7 +405,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   <FolderTree className="h-4 w-4 text-primary" />
                   <h2 className="text-sm sm:text-base font-bold text-foreground">More Phone Brands (A-Z)</h2>
                 </div>
-                <BrandGrid size="sm" tiles={more.map((c) => ({ name: c.name, href: `/categories/${c.slug}` }))} />
+                <BrandGrid size="sm" tiles={more.map((c) => ({ name: c.name, href: keep(`/categories/${c.slug}`) }))} />
               </div>
             )
           })()}
@@ -425,7 +433,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       ? `/hotels?country=${encodeURIComponent(sub.name)}`
                       : category.slug === 'hostels' && sub.slug.startsWith('hostels-')
                       ? `/hostels?country=${encodeURIComponent(sub.name)}`
-                      : `/categories/${sub.slug}`
+                      : keep(`/categories/${sub.slug}`)
 
                   const SubIcon = iconFor(subUrl)
 
@@ -460,7 +468,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   Other in {category.parent.name}:
                 </span>
                 <Link
-                  href={`/categories/${category.parent.slug}`}
+                  href={keep(`/categories/${category.parent.slug}`)}
                   className="text-xs text-primary hover:underline font-semibold"
                 >
                   View All {category.parent.name} →
@@ -472,7 +480,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   return (
                     <Link
                       key={sibling.id}
-                      href={`/categories/${sibling.slug}`}
+                      href={keep(`/categories/${sibling.slug}`)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                         isCurrent
                           ? 'bg-primary text-primary-foreground border-primary font-bold shadow-sm'
@@ -529,7 +537,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     )}
                   </div>
                   <Button variant="ghost" size="xs" asChild className="h-7 text-xs">
-                    <Link href={`/categories/${slug}`} className="flex items-center space-x-1">
+                    <Link href={keep(`/categories/${slug}`)} className="flex items-center space-x-1">
                       <X className="h-3 w-3" />
                       <span>{market.labels.clearAll}</span>
                     </Link>
@@ -552,7 +560,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     Try selecting a different brand, price bracket, or clearing active filters to see all available models.
                   </p>
                   <Button variant="outline" size="sm" asChild className="mt-2">
-                    <Link href={`/categories/${slug}`}>View All {categoryName}</Link>
+                    <Link href={keep(`/categories/${slug}`)}>View All {categoryName}</Link>
                   </Button>
                 </div>
               ) : (
@@ -589,7 +597,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                           {new Date(post.publishedAt || post.createdAt).toLocaleDateString()}
                         </span>
                         <h2 className="text-base font-bold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                          <Link href={`/posts/${post.slug}`}>{post.title}</Link>
+                          <Link href={keep(`/posts/${post.slug}`)}>{post.title}</Link>
                         </h2>
                         <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                           {post.excerpt || post.content.replace(/<[^>]*>/g, '').slice(0, 110) + '...'}
@@ -598,7 +606,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
                       <CardFooter className="p-4 pt-2 border-t flex items-center justify-between">
                         <Link
-                          href={`/posts/${post.slug}`}
+                          href={keep(`/posts/${post.slug}`)}
                           className="text-xs font-semibold text-primary group-hover:underline flex items-center space-x-1"
                         >
                           <span>Full Specs &amp; Prices</span>
@@ -633,7 +641,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                         return (
                           <Link
                             key={br.slug}
-                            href={`/categories/${slug}?price=${br.slug}${activeBrand ? `&brand=${activeBrand}` : ''}`}
+                            href={keep(`/categories/${slug}?price=${br.slug}${activeBrand ? `&brand=${activeBrand}` : ''}`)}
                             className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
                               isSelected
                                 ? 'bg-primary text-primary-foreground font-bold'
@@ -663,7 +671,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                           return (
                             <Link
                               key={ram}
-                              href={`/categories/${slug}?ram=${ram.toLowerCase()}${activeBrand ? `&brand=${activeBrand}` : ''}`}
+                              href={keep(`/categories/${slug}?ram=${ram.toLowerCase()}${activeBrand ? `&brand=${activeBrand}` : ''}`)}
                               className={`p-2 rounded-lg border text-center text-xs font-bold transition ${
                                 isSelected
                                   ? 'bg-primary text-primary-foreground border-primary'
@@ -690,7 +698,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       {MOBILE_BRANDS.map((b) => (
                         <Link
                           key={b.slug}
-                          href={`/categories/${slug}?brand=${b.slug}`}
+                          href={keep(`/categories/${slug}?brand=${b.slug}`)}
                           className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
                             activeBrand === b.slug
                               ? 'bg-primary text-primary-foreground font-bold'
@@ -721,7 +729,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       {GENERATOR_CAPACITIES.map((c) => (
                         <Link
                           key={c.slug}
-                          href={`/categories/${slug}?capacity=${c.slug}`}
+                          href={keep(`/categories/${slug}?capacity=${c.slug}`)}
                           className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
                             activeCapacity === c.slug
                               ? 'bg-primary text-primary-foreground font-bold'
@@ -747,7 +755,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       {GENERATOR_FUELS.map((f) => (
                         <Link
                           key={f.slug}
-                          href={`/categories/${slug}?fuel=${f.slug}`}
+                          href={keep(`/categories/${slug}?fuel=${f.slug}`)}
                           className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
                             activeFuel === f.slug
                               ? 'bg-primary text-primary-foreground font-bold'
@@ -778,7 +786,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       {SOLAR_PANEL_WATTS.map((w) => (
                         <Link
                           key={w.slug}
-                          href={`/categories/${slug}?capacity=${w.slug}`}
+                          href={keep(`/categories/${slug}?capacity=${w.slug}`)}
                           className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
                             activeCapacity === w.slug
                               ? 'bg-primary text-primary-foreground font-bold'
@@ -804,7 +812,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       {SOLAR_INVERTERS.map((inv) => (
                         <Link
                           key={inv.slug}
-                          href={`/categories/${slug}?capacity=${inv.slug}`}
+                          href={keep(`/categories/${slug}?capacity=${inv.slug}`)}
                           className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
                             activeCapacity === inv.slug
                               ? 'bg-primary text-primary-foreground font-bold'

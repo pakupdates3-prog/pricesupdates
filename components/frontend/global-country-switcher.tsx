@@ -22,6 +22,8 @@ interface GlobalCountrySwitcherProps {
   currentSymbol: string
   currentLocalPrice?: string
   postSlug?: string
+  /** open the chosen country's own home page (/pk, /in): for pages whose address already is one country */
+  toCountryHome?: boolean
   pricesByCountry?: Record<string, string> // Map of ISO -> Formatted Price e.g. { ID: 'Rp 19,200,000', PK: 'PKR 249,999' }
 }
 
@@ -33,6 +35,7 @@ export function GlobalCountrySwitcher({
   currentSymbol,
   currentLocalPrice,
   postSlug,
+  toCountryHome = false,
   pricesByCountry = {},
 }: GlobalCountrySwitcherProps) {
   const router = useRouter()
@@ -59,6 +62,12 @@ export function GlobalCountrySwitcher({
 
     // 1. Set cookie for persistence (365 days)
     document.cookie = `user_country=${isoCode.toUpperCase()}; path=/; max-age=31536000; SameSite=Lax`
+
+    if (toCountryHome) {
+      setOpen(false)
+      router.push(`/${code}`)
+      return
+    }
 
     // 2. Build target URL with ?country=XX
     const currentParams = new URLSearchParams(searchParams ? searchParams.toString() : '')

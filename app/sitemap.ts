@@ -63,7 +63,7 @@ async function build(): Promise<MetadataRoute.Sitemap> {
   }))
 
   const categoryUrls = categories.map((cat) => ({
-    url: `${baseUrl}/categories/${cat.slug}`,
+    url: `${baseUrl}/categories/${cat.slug}?country=pk`,
     lastModified: cat.updatedAt,
     changeFrequency: 'weekly' as const,
     priority: 0.7,

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { FrontendHeader } from '@/components/frontend/header'
 import { FrontendFooter } from '@/components/frontend/footer'
+import { GlobalCountrySwitcher } from '@/components/frontend/global-country-switcher'
 import { jsonLd } from '@/lib/json-ld'
 import { BASE, type PricePage, type PricedPhone } from '@/lib/price/pakistan-pages'
 
@@ -61,6 +62,7 @@ export function PakistanPriceView({ heading, intro, phones, ranges, brands, curr
             {current ? <Link href={BASE} className="hover:text-foreground">Mobile Prices</Link> : <span className="text-foreground">Mobile Prices</span>}
             {current && <><ChevronRight className="h-3 w-3" aria-hidden="true" /><span className="text-foreground">{heading}</span></>}
           </nav>
+          <GlobalCountrySwitcher toCountryHome currentCountryCode="PK" currentCountryName="Pakistan" currentFlag="🇵🇰" currentCurrency="PKR" currentSymbol="Rs" />
           <header className="max-w-3xl space-y-3">
             <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{heading}</h1>
             <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">{intro}</p>
